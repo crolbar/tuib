@@ -1,6 +1,7 @@
 package tuib
 
 import (
+	"fmt"
 	"os"
 	"os/signal"
 	"slices"
@@ -65,7 +66,7 @@ func InitTuib() TuibState {
 
 	Out.Write([]byte(ANSI_CURSOR_HIDE))
 	Out.Write([]byte(ANSI_ALT_SCREEN_ENTER))
-	ts.fb = initFrame(ws.ws_col, ws.ws_row)
+	ts.fb = initFrame(0, 0, ws.ws_col, ws.ws_row)
 
 	// TODO expose this
 	sigChan := make(chan os.Signal, 1)
@@ -91,27 +92,72 @@ func (ts TuibState) GetFrame() *Frame {
 	return ts.fb
 }
 
+func BFSFrames(list []*Frame, queue []*Frame) []*Frame {
+	if len(queue) == 0 {
+		return list
+	}
+
+	frame := queue[0]
+	queue = queue[1:]
+
+	for _, f := range frame.Children {
+		queue = append(queue, f)
+	}
+
+	return append(BFSFrames(list, queue), frame)
+}
+
 func (ts TuibState) Render() {
 	var b []byte = make([]byte, 0)
 
-	for i := range ts.fb.Height {
-		for j := range ts.fb.Width {
-			b = utf8.AppendRune(b, ts.fb.contents[i][j].Ch)
-		}
+	var frameList []*Frame = []*Frame{}
+	frameList = BFSFrames(frameList, []*Frame{ts.fb})
 
-		if i == ts.fb.Height-1 {
-			break
+	for _, frame := range frameList {
+
+		for i := range frame.Height {
+			b = append(b, []byte(ANSI_CUP(
+				int(frame.Row+1+i),
+				int(frame.Column+1),
+			))...)
+
+			for j := range frame.Width {
+				if frame.contents[i][j].Ch == 0 {
+					continue
+				}
+				b = utf8.AppendRune(b, frame.contents[i][j].Ch)
+			}
 		}
-		b = append(b, '\n')
 	}
 
-	// fmt.Printf("%q\n", b)
 	Out.Write([]byte(ANSI_ERASE_DISPLAY))
 	Out.Write([]byte(ANSI_CUP(1, 1)))
 	Out.Write(b)
 }
 
+type SplitValType int
+
+const (
+	Percantage SplitValType = iota
+	Min
+	Max
+	Length
+)
+
+type SplitOrientation int
+
+const (
+	Vertical SplitOrientation = iota
+	Horizontal
+)
+
 type Split struct {
+	val     int
+	valType SplitValType
+}
+
+func NewSplit(v int, t SplitValType) Split {
+	return Split{val: v, valType: t}
 }
 
 type Color struct {
@@ -129,18 +175,31 @@ type Cell struct {
 type Line []Cell
 
 type Frame struct {
+	Column, Row   uint16 // where the frame starts, the root frame start at 0,0
 	Height, Width uint16
+	Parent        *Frame
+	Children      []*Frame
 	contents      []Line
 }
 
-func initFrame(w, h uint16) *Frame {
+func initFrame(c, r, w, h uint16) *Frame {
 	f := Frame{
+		Column: c,
+		Row:    r,
 		Width:  w,
 		Height: h,
 	}
 	f.Clear()
 
 	return &f
+}
+
+func (f Frame) String() string {
+	return fmt.Sprintf("{x: %d, y: %d, w: %d, h: %d}",
+		f.Column,
+		f.Row,
+		f.Width,
+		f.Height)
 }
 
 func (f *Frame) WriteAt(x, y uint16, ch rune) {
@@ -163,12 +222,76 @@ func (f *Frame) Write(str string) {
 func (f *Frame) Clear() {
 	// TODO better memory here?
 	f.contents = make([]Line, f.Height)
-	var emptyLine Line = slices.Repeat([]Cell{{Ch: ' '}}, int(f.Width))
+	var emptyLine Line = slices.Repeat([]Cell{{}}, int(f.Width))
 	for i := range f.Height {
 		f.contents[i] = slices.Clone(emptyLine)
 	}
 }
 
-func (f Frame) Split(s []Split) []Frame {
-	return []Frame{}
+func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
+	if len(splits) <= 1 {
+		return []*Frame{}
+	}
+	if orientation != Vertical && orientation != Horizontal {
+		return []*Frame{}
+	}
+
+	frames := make([]*Frame, 0)
+
+	var prevEndX, prevEndY uint16 = f.Column, f.Row
+	for i, split := range splits {
+		frame := Frame{Parent: f}
+
+		{
+			switch orientation {
+			case Vertical:
+				frame.Column = f.Column
+				frame.Row = prevEndY
+				if i != 0 {
+					frame.Row += 1
+				}
+			case Horizontal:
+				frame.Column = prevEndX
+				if i != 0 {
+					frame.Column += 1
+				}
+				frame.Row = f.Row
+			}
+		}
+
+		{
+			var v uint16
+			switch orientation {
+			case Horizontal:
+				v = f.Width
+			case Vertical:
+				v = f.Height
+			}
+
+			switch split.valType {
+			case Percantage:
+				v = uint16(float32(v) * (float32(split.val) / float32(100)))
+			case Min:
+			case Max:
+			case Length:
+			}
+
+			switch orientation {
+			case Horizontal:
+				frame.Width = v
+				frame.Height = f.Height
+			case Vertical:
+				frame.Width = f.Width
+				frame.Height = v
+			}
+		}
+
+		frame.Clear()
+		frames = append(frames, &frame)
+		f.Children = append(f.Children, &frame)
+		prevEndX = frame.Column + frame.Width
+		prevEndY = frame.Row + frame.Height
+	}
+
+	return frames
 }

@@ -15,16 +15,41 @@ var (
 
 func view(ts tuib.TuibState) {
 	f := ts.GetFrame()
+	f.Children = make([]*tuib.Frame, 0)
 
 	frameLac := time.Since(lastRender)
 
+	fr := f.Split(
+		tuib.Vertical,
+		tuib.NewSplit(20, tuib.Percantage),
+		tuib.NewSplit(60, tuib.Percantage),
+		tuib.NewSplit(20, tuib.Percantage),
+	)
+
+	fr2 := fr[0].Split(
+		tuib.Horizontal,
+		tuib.NewSplit(20, tuib.Percantage),
+		tuib.NewSplit(30, tuib.Percantage),
+		tuib.NewSplit(30, tuib.Percantage),
+		tuib.NewSplit(20, tuib.Percantage),
+	)
+
 	f.Clear()
 
-	f.Write(fmt.Sprintf(
-		"frame lac: %dus (%d fps), render time: %dus",
+	for i, f := range fr {
+		f.Write(fmt.Sprintf("frame: %d", i))
+	}
+	for i, f := range fr2 {
+		f.Write(fmt.Sprintf("frame: %d", i))
+	}
+	fr[2].Write(fmt.Sprintf(
+		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
 		frameLac.Microseconds(),
 		time.Second/frameLac,
 		renderTime.Microseconds(),
+		f.Width, f.Height,
+		fr,
+		fr2,
 	))
 
 	n = time.Now()
@@ -41,7 +66,7 @@ func update(ts tuib.TuibState) {
 	case tuib.MSG_QUIT:
 		quit = true
 	case tuib.MSG_REDRAW:
-		time.AfterFunc(time.Millisecond*8, func() {
+		time.AfterFunc(time.Millisecond*8*8, func() {
 			ts.MsgCh <- tuib.MSG_REDRAW
 		})
 	}
