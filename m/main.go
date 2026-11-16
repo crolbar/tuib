@@ -34,12 +34,24 @@ func view(ts tuib.TuibState) {
 		tuib.NewSplit(20, tuib.Percantage),
 	)
 
+	fr3 := fr[1].Split(
+		tuib.Horizontal,
+		tuib.NewSplit(70, tuib.Percantage),
+		tuib.NewSplit(30, tuib.Percantage),
+	)
+
 	f.Clear()
 
 	for i, f := range fr {
+		// f.Border()
 		f.Write(fmt.Sprintf("frame: %d", i))
 	}
 	for i, f := range fr2 {
+		f.Border()
+		f.Write(fmt.Sprintf("frame: %d", i))
+	}
+	for i, f := range fr3 {
+		f.Border()
 		f.Write(fmt.Sprintf("frame: %d", i))
 	}
 	fr[2].Write(fmt.Sprintf(
@@ -66,7 +78,7 @@ func update(ts tuib.TuibState) {
 	case tuib.MSG_QUIT:
 		quit = true
 	case tuib.MSG_REDRAW:
-		time.AfterFunc(time.Millisecond*8*8, func() {
+		time.AfterFunc(time.Millisecond*8, func() {
 			ts.MsgCh <- tuib.MSG_REDRAW
 		})
 	}

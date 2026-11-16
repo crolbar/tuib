@@ -21,6 +21,9 @@ const (
 	ANSI_ERASE_DISPLAY    = ANSI_CSI + "2J"
 	ANSI_ALT_SCREEN_ENTER = ANSI_CSI + "?1049h"
 	ANSI_ALT_SCREEN_LEAVE = ANSI_CSI + "?1049l"
+
+	BORDER_VERT rune = '│'
+	BORDER_HORI rune = '─'
 )
 
 var (
@@ -121,9 +124,17 @@ func (ts TuibState) Render() {
 				int(frame.Column+1),
 			))...)
 
+			had_skip := false
 			for j := range frame.Width {
 				if frame.contents[i][j].Ch == 0 {
+					had_skip = true
 					continue
+				}
+				if had_skip {
+					b = append(b, []byte(ANSI_CUP(
+						int(frame.Row+1+i),
+						int(frame.Column+1+j),
+					))...)
 				}
 				b = utf8.AppendRune(b, frame.contents[i][j].Ch)
 			}
@@ -219,6 +230,17 @@ func (f *Frame) Write(str string) {
 	}
 }
 
+func (f *Frame) Border() {
+	for i := range f.Height {
+		f.contents[i][0].Ch = BORDER_VERT
+		f.contents[i][f.Width-1].Ch = BORDER_VERT
+	}
+	for i := range f.Width {
+		f.contents[0][i].Ch = BORDER_HORI
+		f.contents[f.Height-1][i].Ch = BORDER_HORI
+	}
+}
+
 func (f *Frame) Clear() {
 	// TODO better memory here?
 	f.contents = make([]Line, f.Height)
@@ -239,7 +261,7 @@ func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
 	frames := make([]*Frame, 0)
 
 	var prevEndX, prevEndY uint16 = f.Column, f.Row
-	for i, split := range splits {
+	for _, split := range splits {
 		frame := Frame{Parent: f}
 
 		{
@@ -247,14 +269,8 @@ func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
 			case Vertical:
 				frame.Column = f.Column
 				frame.Row = prevEndY
-				if i != 0 {
-					frame.Row += 1
-				}
 			case Horizontal:
 				frame.Column = prevEndX
-				if i != 0 {
-					frame.Column += 1
-				}
 				frame.Row = f.Row
 			}
 		}
