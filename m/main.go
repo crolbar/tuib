@@ -47,11 +47,11 @@ func view(ts t.TuibState) {
 	// 	panic(err)
 	// }
 
-	// for i, f := range fr {
-	// 	f.Border()
-	// 	_ = i
-	// 	f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
-	// }
+	for i, f := range fr {
+		f.Border()
+		_ = i
+		// f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+	}
 
 	for i, f := range fr2 {
 		f.Border()

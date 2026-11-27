@@ -120,7 +120,7 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 		case HCenter:
 			// TODO ml
 			cx := (f.Width - 1) / 2
-			sx = cx - uint16(runesLen / 2)
+			sx = cx - uint16(runesLen/2)
 			// panic(sx)
 
 		default:
@@ -179,10 +179,10 @@ func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
 	}
 
 	frames := make([]*Frame, 0)
+	splitsLen := len(splits)
 
-	// TODO: make sure we clamp the combined with the parent frame
 	var prevEndX, prevEndY uint16 = f.Column, f.Row
-	for _, split := range splits {
+	for i, split := range splits {
 		var (
 			c, r, w, h uint16
 		)
@@ -210,13 +210,13 @@ func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
 			}
 
 			switch split.valType {
+			case Min:
 			case Percantage:
 				n := math.Round(float64(v) * (float64(split.val) / float64(100)))
 				// Log.Write([]byte(fmt.Sprintf("\nn: %d\n", n)))
 				v = uint16(n)
-			case Min:
-			case Max:
 			case Length:
+			case Max:
 			}
 
 			switch orientation {
@@ -226,6 +226,33 @@ func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
 			case Vertical:
 				w = f.Width
 				h = v
+			}
+		}
+
+		// clamp to f.Width & f.Height
+		{
+			fullW := prevEndX + w
+			fullH := prevEndY + h
+			if orientation == Horizontal {
+				if fullW > f.Width {
+					w -= fullW - f.Width
+				}
+			}
+			if orientation == Vertical {
+				if fullH > f.Height {
+					h -= fullH - f.Height
+				}
+			}
+
+			if i == splitsLen-1 {
+				wDiff := int(f.Width) - int(fullW)
+				if wDiff > 0 {
+					w += uint16(wDiff)
+				}
+				hDiff := int(f.Height) - int(fullH)
+				if hDiff > 0 {
+					h += uint16(hDiff)
+				}
 			}
 		}
 
