@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"slices"
 	"strconv"
 	"syscall"
 	"unicode/utf8"
@@ -12,6 +11,8 @@ import (
 )
 
 var Out = os.Stdout
+var Log, _ = os.Create("log.txt")
+var Dump, _ = os.Create("dump.txt")
 
 const (
 	ANSI_ESC              = "\x1b"
@@ -69,6 +70,7 @@ func InitTuib() TuibState {
 
 	Out.Write([]byte(ANSI_CURSOR_HIDE))
 	Out.Write([]byte(ANSI_ALT_SCREEN_ENTER))
+	Out.Write([]byte(ANSI_ERASE_DISPLAY))
 	ts.fb = initFrame(0, 0, ws.ws_col, ws.ws_row)
 
 	// TODO expose this
@@ -87,15 +89,11 @@ func (ts TuibState) Destroy() {
 	Out.Write([]byte(ANSI_CURSOR_SHOW))
 }
 
-func (ts TuibState) WriteString(s string) {
-	Out.Write([]byte(s))
-}
-
 func (ts TuibState) GetFrame() *Frame {
 	return ts.fb
 }
 
-func BFSFrames(list []*Frame, queue []*Frame) []*Frame {
+func _BFSFrames(list []*Frame, queue []*Frame) []*Frame {
 	if len(queue) == 0 {
 		return list
 	}
@@ -107,207 +105,48 @@ func BFSFrames(list []*Frame, queue []*Frame) []*Frame {
 		queue = append(queue, f)
 	}
 
-	return append(BFSFrames(list, queue), frame)
+	return append(_BFSFrames(list, queue), frame)
 }
 
 func (ts TuibState) Render() {
 	var b []byte = make([]byte, 0)
 
 	var frameList []*Frame = []*Frame{}
-	frameList = BFSFrames(frameList, []*Frame{ts.fb})
+	frameList = _BFSFrames(frameList, []*Frame{ts.fb})
 
 	for _, frame := range frameList {
-
 		for i := range frame.Height {
-			b = append(b, []byte(ANSI_CUP(
-				int(frame.Row+1+i),
-				int(frame.Column+1),
-			))...)
+			/*
+				currently we update cursor on:
+					- line change
+					- cell had no char
 
-			had_skip := false
+				set initialy on true, we are on the next line
+			*/
+			should_update_cursor := true
+
 			for j := range frame.Width {
 				if frame.contents[i][j].Ch == 0 {
-					had_skip = true
+					should_update_cursor = true
 					continue
 				}
-				if had_skip {
+
+				if should_update_cursor {
 					b = append(b, []byte(ANSI_CUP(
 						int(frame.Row+1+i),
 						int(frame.Column+1+j),
 					))...)
+					should_update_cursor = false
 				}
+
 				b = utf8.AppendRune(b, frame.contents[i][j].Ch)
 			}
 		}
 	}
 
-	Out.Write([]byte(ANSI_ERASE_DISPLAY))
-	Out.Write([]byte(ANSI_CUP(1, 1)))
 	Out.Write(b)
-}
 
-type SplitValType int
-
-const (
-	Percantage SplitValType = iota
-	Min
-	Max
-	Length
-)
-
-type SplitOrientation int
-
-const (
-	Vertical SplitOrientation = iota
-	Horizontal
-)
-
-type Split struct {
-	val     int
-	valType SplitValType
-}
-
-func NewSplit(v int, t SplitValType) Split {
-	return Split{val: v, valType: t}
-}
-
-type Color struct {
-	r, g, b, a uint8
-}
-
-type Cell struct {
-	Ch rune
-	fg Color
-	bg Color
-
-	Bold bool
-	//... other attrs
-}
-type Line []Cell
-
-type Frame struct {
-	Column, Row   uint16 // where the frame starts, the root frame start at 0,0
-	Height, Width uint16
-	Parent        *Frame
-	Children      []*Frame
-	contents      []Line
-}
-
-func initFrame(c, r, w, h uint16) *Frame {
-	f := Frame{
-		Column: c,
-		Row:    r,
-		Width:  w,
-		Height: h,
-	}
-	f.Clear()
-
-	return &f
-}
-
-func (f Frame) String() string {
-	return fmt.Sprintf("{x: %d, y: %d, w: %d, h: %d}",
-		f.Column,
-		f.Row,
-		f.Width,
-		f.Height)
-}
-
-func (f *Frame) WriteAt(x, y uint16, ch rune) {
-	f.contents[y][x].Ch = ch
-}
-
-func (f *Frame) Write(str string) {
-	var (
-		ri    = 0
-		runes = []rune(str)
-	)
-	for i := 0; i < int(f.Height) && ri < len(runes); i++ {
-		for j := 0; j < int(f.Width) && ri < len(runes); j++ {
-			f.contents[i][j].Ch = runes[ri]
-			ri++
-		}
-	}
-}
-
-func (f *Frame) Border() {
-	for i := range f.Height {
-		f.contents[i][0].Ch = BORDER_VERT
-		f.contents[i][f.Width-1].Ch = BORDER_VERT
-	}
-	for i := range f.Width {
-		f.contents[0][i].Ch = BORDER_HORI
-		f.contents[f.Height-1][i].Ch = BORDER_HORI
-	}
-}
-
-func (f *Frame) Clear() {
-	// TODO better memory here?
-	f.contents = make([]Line, f.Height)
-	var emptyLine Line = slices.Repeat([]Cell{{}}, int(f.Width))
-	for i := range f.Height {
-		f.contents[i] = slices.Clone(emptyLine)
-	}
-}
-
-func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
-	if len(splits) <= 1 {
-		return []*Frame{}
-	}
-	if orientation != Vertical && orientation != Horizontal {
-		return []*Frame{}
-	}
-
-	frames := make([]*Frame, 0)
-
-	var prevEndX, prevEndY uint16 = f.Column, f.Row
-	for _, split := range splits {
-		frame := Frame{Parent: f}
-
-		{
-			switch orientation {
-			case Vertical:
-				frame.Column = f.Column
-				frame.Row = prevEndY
-			case Horizontal:
-				frame.Column = prevEndX
-				frame.Row = f.Row
-			}
-		}
-
-		{
-			var v uint16
-			switch orientation {
-			case Horizontal:
-				v = f.Width
-			case Vertical:
-				v = f.Height
-			}
-
-			switch split.valType {
-			case Percantage:
-				v = uint16(float32(v) * (float32(split.val) / float32(100)))
-			case Min:
-			case Max:
-			case Length:
-			}
-
-			switch orientation {
-			case Horizontal:
-				frame.Width = v
-				frame.Height = f.Height
-			case Vertical:
-				frame.Width = f.Width
-				frame.Height = v
-			}
-		}
-
-		frame.Clear()
-		frames = append(frames, &frame)
-		f.Children = append(f.Children, &frame)
-		prevEndX = frame.Column + frame.Width
-		prevEndY = frame.Row + frame.Height
-	}
-
-	return frames
+	fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d (%q)\n",
+		len(frameList), frameList, len(b), b)
+	Dump.WriteAt(append([]byte(ANSI_ERASE_DISPLAY), b...), 0)
 }

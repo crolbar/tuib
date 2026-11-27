@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"time"
-	"tuib"
+	t "tuib"
 )
 
 var (
@@ -13,56 +13,70 @@ var (
 	lastRender = time.Now()
 )
 
-func view(ts tuib.TuibState) {
+func view(ts t.TuibState) {
 	f := ts.GetFrame()
-	f.Children = make([]*tuib.Frame, 0)
+	f.Children = make([]*t.Frame, 0)
 
 	frameLac := time.Since(lastRender)
 
 	fr := f.Split(
-		tuib.Vertical,
-		tuib.NewSplit(20, tuib.Percantage),
-		tuib.NewSplit(60, tuib.Percantage),
-		tuib.NewSplit(20, tuib.Percantage),
+		t.Vertical,
+		t.NewSplit(20, t.Percantage),
+		t.NewSplit(60, t.Percantage),
+		t.NewSplit(20, t.Percantage),
 	)
 
 	fr2 := fr[0].Split(
-		tuib.Horizontal,
-		tuib.NewSplit(20, tuib.Percantage),
-		tuib.NewSplit(30, tuib.Percantage),
-		tuib.NewSplit(30, tuib.Percantage),
-		tuib.NewSplit(20, tuib.Percantage),
+		t.Horizontal,
+		t.NewSplit(20, t.Percantage),
+		t.NewSplit(30, t.Percantage),
+		t.NewSplit(30, t.Percantage),
+		t.NewSplit(20, t.Percantage),
 	)
 
 	fr3 := fr[1].Split(
-		tuib.Horizontal,
-		tuib.NewSplit(70, tuib.Percantage),
-		tuib.NewSplit(30, tuib.Percantage),
+		t.Horizontal,
+		t.NewSplit(70, t.Percantage),
+		t.NewSplit(30, t.Percantage),
 	)
 
 	f.Clear()
 
-	for i, f := range fr {
-		// f.Border()
-		f.Write(fmt.Sprintf("frame: %d", i))
-	}
+	// err := f.Text(fmt.Sprintf("frame: %d", 0), t.VCenter, t.HCenter)
+	// if err != nil {
+	// 	panic(err)
+	// }
+
+	// for i, f := range fr {
+	// 	f.Border()
+	// 	_ = i
+	// 	f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+	// }
+
 	for i, f := range fr2 {
 		f.Border()
-		f.Write(fmt.Sprintf("frame: %d", i))
+		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
 	for i, f := range fr3 {
 		f.Border()
-		f.Write(fmt.Sprintf("frame: %d", i))
+		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
-	fr[2].Write(fmt.Sprintf(
-		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
+
+	// fr[2].Text(fmt.Sprintf(
+	// 	"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
+	// 	frameLac.Microseconds(),
+	// 	time.Second/frameLac,
+	// 	renderTime.Microseconds(),
+	// 	f.Width, f.Height,
+	// 	fr,
+	// 	fr2,
+	// ))
+
+	fr[2].Text(fmt.Sprintf(
+		"frame lac: %dus (%d fps)",
 		frameLac.Microseconds(),
 		time.Second/frameLac,
-		renderTime.Microseconds(),
-		f.Width, f.Height,
-		fr,
-		fr2,
-	))
+	), t.HCenter, t.VCenter)
 
 	n = time.Now()
 
@@ -73,20 +87,20 @@ func view(ts tuib.TuibState) {
 
 }
 
-func update(ts tuib.TuibState) {
+func update(ts t.TuibState) {
 	switch <-ts.MsgCh {
-	case tuib.MSG_QUIT:
+	case t.MSG_QUIT:
 		quit = true
-	case tuib.MSG_REDRAW:
-		time.AfterFunc(time.Millisecond*8, func() {
-			ts.MsgCh <- tuib.MSG_REDRAW
+	case t.MSG_REDRAW:
+		time.AfterFunc(time.Millisecond*8*8, func() {
+			ts.MsgCh <- t.MSG_REDRAW
 		})
 	}
 }
 
 func main() {
-	ts := tuib.InitTuib()
-	ts.MsgCh <- tuib.MSG_REDRAW
+	ts := t.InitTuib()
+	ts.MsgCh <- t.MSG_REDRAW
 
 	for !quit {
 		view(ts)
