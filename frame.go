@@ -6,6 +6,11 @@ import (
 	"slices"
 )
 
+var (
+	DefaultTextValign = Top
+	DefaultTextHalign = Left
+)
+
 type Alignment int
 
 const (
@@ -59,16 +64,15 @@ func (f Frame) String() string {
 		f.Height)
 }
 
+// TODO: support for special chars like \n, \r, \t, etc..
 func (f *Frame) Text(txt string, aligns ...Alignment) error {
 	var (
 		Halign Alignment = -1
 		Valign Alignment = -1
-
-		runes    = []rune(txt)
-		runesLen = len(runes)
 	)
 
 	{
+		// ensure given alignments are valid
 		for _, a := range aligns {
 			switch a {
 			case Left, Right, HCenter:
@@ -83,26 +87,43 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 				Valign = a
 			}
 		}
+		// if no align was given set to default
 		if Valign == -1 {
-			Valign = Top
+			Valign = DefaultTextValign
 		}
 		if Halign == -1 {
-			Halign = Left
+			Halign = DefaultTextHalign
 		}
 	}
 
-	var sx, sy uint16 = 0, 0
+	var (
+		sx, lastLineSx, sy uint16 = 0, 0, 0
+
+		runes    = []rune(txt)
+		runesLen = len(runes)
+
+		charsF      = float64(runesLen)
+		widthF      = float64(f.Width)
+		numLinesF   = math.Ceil(charsF / widthF)
+		numLines    = uint16(numLinesF)
+		lastLineLen = uint16(math.Mod(charsF, widthF))
+	)
+
+	if numLines >= f.Height {
+		// TODO: viewport
+		panic("text has more lines than frames has to offer")
+	}
 
 	{
 		switch Valign {
 		case Top:
 			sy = 0
 		case Bottom:
-			// TODO ml
-			sy = f.Height - 1
+			sy = f.Height - numLines
 		case VCenter:
-			// TODO ml
-			sy = (f.Height - 1) / 2
+			cy := (f.Height - 1) / 2
+			halfLines := uint16(math.Floor(numLinesF / 2.0))
+			sy = cy - halfLines
 
 		default:
 			panic("unreachable")
@@ -112,16 +133,21 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 		case Left:
 			sx = 0
 		case Right:
-			// TODO ml
-			sx = f.Width - uint16(runesLen)
-			if sx < 0 {
-				panic("unreach")
+			if numLines > 1 {
+				sx = 0
+				lastLineSx = f.Width - lastLineLen
+			} else {
+				sx = f.Width - uint16(runesLen)
 			}
 		case HCenter:
-			// TODO ml
 			cx := (f.Width - 1) / 2
-			sx = cx - uint16(runesLen/2)
-			// panic(sx)
+
+			if numLines > 1 {
+				sx = 0
+				lastLineSx = cx - (lastLineLen / 2)
+			} else {
+				sx = cx - (lastLineLen / 2)
+			}
 
 		default:
 			panic("unreachable")
@@ -136,14 +162,16 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 
 	for ; i < runesLen; i++ {
 		f.contents[y][x].Ch = runes[i]
-
 		x += 1
 
-		// TODO
-		if x >= uint16(len(f.contents[sy])) {
-			panic("carsh")
-			// x = 0
-			// y += 1
+		if x >= f.Width {
+			y += 1
+			x = 0
+
+			// if we are at the last line
+			if y-sy == numLines-1 {
+				x = lastLineSx
+			}
 		}
 	}
 

@@ -47,11 +47,11 @@ func view(ts t.TuibState) {
 	// 	panic(err)
 	// }
 
-	for i, f := range fr {
-		f.Border()
-		_ = i
-		// f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
-	}
+	// for i, f := range fr {
+	// 	f.Border()
+	// 	_ = i
+	// 	// f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+	// }
 
 	for i, f := range fr2 {
 		f.Border()
@@ -62,21 +62,19 @@ func view(ts t.TuibState) {
 		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
 
-	// fr[2].Text(fmt.Sprintf(
-	// 	"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
-	// 	frameLac.Microseconds(),
-	// 	time.Second/frameLac,
-	// 	renderTime.Microseconds(),
-	// 	f.Width, f.Height,
-	// 	fr,
-	// 	fr2,
-	// ))
+	fr3[1].Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
+		 t.VCenter, t.HCenter)
 
 	fr[2].Text(fmt.Sprintf(
-		"frame lac: %dus (%d fps)",
+		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
 		frameLac.Microseconds(),
 		time.Second/frameLac,
-	), t.HCenter, t.VCenter)
+		renderTime.Microseconds(),
+		f.Width, f.Height,
+		fr,
+		fr2,
+	))
+
 
 	n = time.Now()
 
