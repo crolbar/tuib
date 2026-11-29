@@ -17,6 +17,7 @@ var Dump, _ = os.Create("dump.txt")
 const (
 	ANSI_ESC              = "\x1b"
 	ANSI_CSI              = ANSI_ESC + "["
+	ANSI_SGR_RESET        = ANSI_CSI + "m"
 	ANSI_CURSOR_HIDE      = ANSI_CSI + "?25l"
 	ANSI_CURSOR_SHOW      = ANSI_CSI + "?25h"
 	ANSI_ERASE_DISPLAY    = ANSI_CSI + "2J"
@@ -32,6 +33,22 @@ var (
 		ys := strconv.Itoa(y)
 		xs := strconv.Itoa(x)
 		return ANSI_CSI + ys + ";" + xs + "H"
+	}
+	ANSI_FG_RGB = func(c Color) string {
+		var (
+			_r = strconv.Itoa(int(c.R))
+			_g = strconv.Itoa(int(c.G))
+			_b = strconv.Itoa(int(c.B))
+		)
+		return ANSI_CSI + "38;2;" + _r + ";" + _g + ";" + _b + "m"
+	}
+	ANSI_BG_RGB = func(c Color) string {
+		var (
+			_r = strconv.Itoa(int(c.R))
+			_g = strconv.Itoa(int(c.G))
+			_b = strconv.Itoa(int(c.B))
+		)
+		return ANSI_CSI + "48;2;" + _r + ";" + _g + ";" + _b + "m"
 	}
 )
 
@@ -108,6 +125,13 @@ func _BFSFrames(list []*Frame, queue []*Frame) []*Frame {
 	return append(_BFSFrames(list, queue), frame)
 }
 
+/*
+TODO:
+
+optimizations:
+  - vertical border colors
+  - remove []byte conversions all over here
+*/
 func (ts TuibState) Render() {
 	var b []byte = make([]byte, 0)
 
@@ -124,9 +148,12 @@ func (ts TuibState) Render() {
 				set initialy on true, we are on the next line
 			*/
 			should_update_cursor := true
+			should_reset_attrs := false
 
 			for j := range frame.Width {
-				if frame.contents[i][j].Ch == 0 {
+				cell := frame.contents[i][j]
+
+				if cell.Ch == 0 {
 					should_update_cursor = true
 					continue
 				}
@@ -139,7 +166,21 @@ func (ts TuibState) Render() {
 					should_update_cursor = false
 				}
 
-				b = utf8.AppendRune(b, frame.contents[i][j].Ch)
+				if cell.Fg != Transparent {
+					b = append(b, []byte(ANSI_FG_RGB(cell.Fg))...)
+					should_reset_attrs = true
+				}
+				if cell.Bg != Transparent {
+					b = append(b, []byte(ANSI_BG_RGB(cell.Bg))...)
+					should_reset_attrs = true
+				}
+
+				b = utf8.AppendRune(b, cell.Ch)
+
+				if should_reset_attrs {
+					b = append(b, []byte(ANSI_SGR_RESET)...)
+					should_reset_attrs = false
+				}
 			}
 		}
 	}

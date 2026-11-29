@@ -7,8 +7,10 @@ import (
 )
 
 var (
-	DefaultTextValign = Top
-	DefaultTextHalign = Left
+	DefaultTextValign  = Top
+	DefaultTextHalign  = Left
+	DefaultTextFgColor = Transparent
+	DefaultTextBgColor = Transparent
 )
 
 type Alignment int
@@ -23,13 +25,22 @@ const (
 )
 
 type Color struct {
-	r, g, b, a uint8
+	R, G, B, A uint8
 }
+
+var (
+	White       = Color{255, 255, 255, 255}
+	Red         = Color{255, 0, 0, 255}
+	Green       = Color{0, 255, 0, 255}
+	Blue        = Color{0, 0, 255, 255}
+	Black       = Color{0, 0, 0, 255}
+	Transparent = Color{0, 0, 0, 0}
+)
 
 type Cell struct {
 	Ch rune
-	fg Color
-	bg Color
+	Fg Color
+	Bg Color
 
 	Bold bool
 	//... other attrs
@@ -65,6 +76,7 @@ func (f Frame) String() string {
 }
 
 // TODO: support for special chars like \n, \r, \t, etc..
+// TODO: optional color, align, padding
 func (f *Frame) Text(txt string, aligns ...Alignment) error {
 	var (
 		Halign Alignment = -1
@@ -162,6 +174,8 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 
 	for ; i < runesLen; i++ {
 		f.contents[y][x].Ch = runes[i]
+		f.contents[y][x].Fg = DefaultTextFgColor
+		f.contents[y][x].Bg = DefaultTextBgColor
 		x += 1
 
 		if x >= f.Width {
@@ -178,14 +192,35 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 	return nil
 }
 
-func (f *Frame) Border() {
+func (f *Frame) Border(color ...Color) {
+	var (
+		fg       = Transparent
+		bg       = Transparent
+		colorLen = len(color)
+	)
+	if colorLen == 1 {
+		fg = color[0]
+	}
+	if colorLen == 2 {
+		fg = color[1]
+	}
 	for i := range f.Height {
 		f.contents[i][0].Ch = BORDER_VERT
+		f.contents[i][0].Fg = fg
+		f.contents[i][0].Bg = bg
+
 		f.contents[i][f.Width-1].Ch = BORDER_VERT
+		f.contents[i][f.Width-1].Fg = fg
+		f.contents[i][f.Width-1].Bg = bg
 	}
 	for i := range f.Width {
 		f.contents[0][i].Ch = BORDER_HORI
+		f.contents[0][i].Fg = fg
+		f.contents[0][i].Bg = bg
+
 		f.contents[f.Height-1][i].Ch = BORDER_HORI
+		f.contents[f.Height-1][i].Fg = fg
+		f.contents[f.Height-1][i].Bg = bg
 	}
 }
 

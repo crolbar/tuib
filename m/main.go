@@ -61,6 +61,7 @@ func view(ts t.TuibState) {
 		f.Border()
 		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
+	fr3[0].Border(t.Red)
 
 	fr3[1].Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
 		 t.VCenter, t.HCenter)
