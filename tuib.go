@@ -54,6 +54,14 @@ var (
 	}
 )
 
+type Mod uint8
+
+const (
+	ModShift Mod = 0x01
+	ModCtrl  Mod = 0x02
+	ModAlt   Mod = 0x04
+)
+
 type Msg any
 
 type (
@@ -61,6 +69,7 @@ type (
 	MSG_REDRAW struct{}
 	MSG_KEY    struct {
 		Key rune
+		Mod Mod // bitmask of `Mod`
 	}
 )
 

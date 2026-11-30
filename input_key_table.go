@@ -9,8 +9,6 @@ const (
 	MaxLatin1       = '\u00FF'     // maximum Latin-1 value.
 )
 
-// TODO mods
-
 var keys_rev_table = map[rune]string{
 	Key_NUL: "Key_NUL",
 	Key_SOH: "Key_SOH",
@@ -144,8 +142,8 @@ var keys_rev_table = map[rune]string{
 
 	Key_insert: "Key_insert",
 	Key_delete: "Key_delete",
-	Key_pgUp:   "Key_pgUp",
-	Key_pgDown: "Key_pgDown",
+	Key_pgup:   "Key_pgup",
+	Key_pgdown: "Key_pgdown",
 
 	Key_up:    "Key_up",
 	Key_down:  "Key_down",
@@ -174,39 +172,40 @@ func GetKeyName(key rune) string {
 	return keys_rev_table[key]
 }
 
-func GetKeyPretty(key rune) string {
-	name := GetKeyName(key)
-	return fmt.Sprintf("%q 0x%x(%s)", key, key, name)
+func GetModName(mods Mod) string {
+	var s string
+	if mods&ModAlt > 0 {
+		s += "alt"
+	}
+	if mods&ModShift > 0 {
+		if len(s) > 0 {
+			s += "+"
+		}
+		s += "shift"
+	}
+	if mods&ModCtrl > 0 {
+		if len(s) > 0 {
+			s += "+"
+		}
+		s += "ctrl"
+	}
+	return s
 }
 
-var esc_keys_table = map[string]rune{
-	"\x1b[1~": Key_home,
-	"\x1b[2~": Key_insert,
-	"\x1b[3~": Key_delete,
-	"\x1b[4~": Key_end,
-	"\x1b[5~": Key_pgUp,
-	"\x1b[6~": Key_pgDown,
+func GetKeyPretty(key MSG_KEY) string {
+	name := GetKeyName(key.Key)
+	mods := GetModName(key.Mod)
+	if len(mods) > 0 {
+		mods += "+"
+	}
+	return fmt.Sprintf("%s%q 0x%x(%s)", mods, key.Key, key.Key, name)
+}
 
-	"\x1b[A": Key_up,
-	"\x1b[B": Key_down,
-	"\x1b[C": Key_right,
-	"\x1b[D": Key_left,
-	"\x1b[E": Key_begin,
-	"\x1b[F": Key_end,
-	"\x1b[H": Key_home,
-
-	"\x1bOP":   Key_F1,
-	"\x1bOQ":   Key_F2,
-	"\x1bOR":   Key_F3,
-	"\x1bOS":   Key_F4,
-	"\x1b[15~": Key_F5,
-	"\x1b[17~": Key_F6,
-	"\x1b[18~": Key_F7,
-	"\x1b[19~": Key_F8,
-	"\x1b[20~": Key_F9,
-	"\x1b[21~": Key_F10,
-	"\x1b[23~": Key_F11,
-	"\x1b[24~": Key_F12,
+var esc_keys_table = map[string]MSG_KEY{
+	"\x1bOP": {Key: Key_F1},
+	"\x1bOQ": {Key: Key_F2},
+	"\x1bOR": {Key: Key_F3},
+	"\x1bOS": {Key: Key_F4},
 }
 
 const (
@@ -220,8 +219,8 @@ const (
 	Key_begin
 	Key_insert
 	Key_delete
-	Key_pgUp
-	Key_pgDown
+	Key_pgup
+	Key_pgdown
 	Key_home
 	Key_end
 
