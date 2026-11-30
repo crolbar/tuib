@@ -64,7 +64,7 @@ func view(ts t.TuibState) {
 	fr3[0].Border(t.Red)
 
 	fr3[1].Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
-		 t.VCenter, t.HCenter)
+		t.VCenter, t.HCenter)
 
 	fr[2].Text(fmt.Sprintf(
 		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
@@ -76,7 +76,6 @@ func view(ts t.TuibState) {
 		fr2,
 	))
 
-
 	n = time.Now()
 
 	ts.Render()
@@ -87,19 +86,27 @@ func view(ts t.TuibState) {
 }
 
 func update(ts t.TuibState) {
-	switch <-ts.MsgCh {
+	switch v := (<-ts.MsgCh).(type) {
 	case t.MSG_QUIT:
 		quit = true
+	case t.MSG_KEY:
+		fmt.Fprintf(t.Log, "key: %q\n", v.Key)
+
+		switch v.Key {
+		case 'q':
+			quit = true
+		}
+
 	case t.MSG_REDRAW:
 		time.AfterFunc(time.Millisecond*8*8, func() {
-			ts.MsgCh <- t.MSG_REDRAW
+			ts.MsgCh <- t.MSG_REDRAW{}
 		})
 	}
 }
 
 func main() {
 	ts := t.InitTuib()
-	ts.MsgCh <- t.MSG_REDRAW
+	ts.MsgCh <- t.MSG_REDRAW{}
 
 	for !quit {
 		view(ts)

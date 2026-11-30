@@ -1,13 +1,15 @@
 package tuib
 
 import (
-	"fmt"
+	// "fmt"
 	"os"
 	"os/signal"
 	"strconv"
 	"syscall"
 	"unicode/utf8"
 	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 var Out = os.Stdout
@@ -52,16 +54,21 @@ var (
 	}
 )
 
-type Msg string
+type Msg any
 
-const (
-	MSG_QUIT   Msg = "quit"
-	MSG_REDRAW Msg = "redraw"
+type (
+	MSG_QUIT   struct{}
+	MSG_REDRAW struct{}
+	MSG_KEY    struct {
+		Key rune
+	}
 )
 
 type TuibState struct {
 	MsgCh chan Msg
 	fb    *Frame
+
+	initTermState *unix.Termios
 }
 
 type winsize struct {
@@ -95,8 +102,10 @@ func InitTuib() TuibState {
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		<-sigChan
-		ts.MsgCh <- MSG_QUIT
+		ts.MsgCh <- MSG_QUIT{}
 	}()
+
+	ts.initTermState = initInput(ts.MsgCh)
 
 	return ts
 }
@@ -104,6 +113,7 @@ func InitTuib() TuibState {
 func (ts TuibState) Destroy() {
 	Out.Write([]byte(ANSI_ALT_SCREEN_LEAVE))
 	Out.Write([]byte(ANSI_CURSOR_SHOW))
+	restoreTerm(ts.initTermState)
 }
 
 func (ts TuibState) GetFrame() *Frame {
@@ -187,7 +197,7 @@ func (ts TuibState) Render() {
 
 	Out.Write(b)
 
-	fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d (%q)\n",
-		len(frameList), frameList, len(b), b)
+	// fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d (%q)\n",
+	// 	len(frameList), frameList, len(b), b)
 	Dump.WriteAt(append([]byte(ANSI_ERASE_DISPLAY), b...), 0)
 }
