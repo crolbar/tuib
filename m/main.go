@@ -90,10 +90,10 @@ func update(ts t.TuibState) {
 	case t.MSG_QUIT:
 		quit = true
 	case t.MSG_KEY:
-		fmt.Fprintf(t.Log, "key: %q\n", v.Key)
+		fmt.Fprintf(t.Log, "key: %s\n", t.GetKeyPretty(v.Key))
 
 		switch v.Key {
-		case 'q':
+		case 'q', t.Key_ETX:
 			quit = true
 		}
 

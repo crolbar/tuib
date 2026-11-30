@@ -17,14 +17,14 @@ var Log, _ = os.Create("log.txt")
 var Dump, _ = os.Create("dump.txt")
 
 const (
-	ANSI_ESC              = "\x1b"
-	ANSI_CSI              = ANSI_ESC + "["
-	ANSI_SGR_RESET        = ANSI_CSI + "m"
-	ANSI_CURSOR_HIDE      = ANSI_CSI + "?25l"
-	ANSI_CURSOR_SHOW      = ANSI_CSI + "?25h"
-	ANSI_ERASE_DISPLAY    = ANSI_CSI + "2J"
-	ANSI_ALT_SCREEN_ENTER = ANSI_CSI + "?1049h"
-	ANSI_ALT_SCREEN_LEAVE = ANSI_CSI + "?1049l"
+	ANSI_ESC              = '\x1b'
+	ANSI_CSI              = "\x1b["
+	ANSI_SGR_RESET        = "\x1b[m"
+	ANSI_CURSOR_HIDE      = "\x1b[?25l"
+	ANSI_CURSOR_SHOW      = "\x1b[?25h"
+	ANSI_ERASE_DISPLAY    = "\x1b[2J"
+	ANSI_ALT_SCREEN_ENTER = "\x1b[?1049h"
+	ANSI_ALT_SCREEN_LEAVE = "\x1b[?1049l"
 
 	BORDER_VERT rune = '│'
 	BORDER_HORI rune = '─'

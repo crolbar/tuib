@@ -1,12 +1,25 @@
 package tuib
 
 import (
+	"fmt"
 	"os"
 
 	"golang.org/x/sys/unix"
 )
 
-var DefaultInput *os.File = os.Stdin
+var (
+	DefaultInput *os.File = os.Stdin
+)
+
+const InputReaderBufferSize = 256
+
+// func openTTY() (inTty, outTty *os.File, err error) {
+// 	f, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+// 	if err != nil {
+// 		return nil, nil, err //nolint:wrapcheck
+// 	}
+// 	return f, f, nil
+// }
 
 func makeRaw(fd int) (*unix.Termios, error) {
 	termios, err := unix.IoctlGetTermios(fd, unix.TCGETS)
@@ -37,22 +50,55 @@ func restoreTerm(state *unix.Termios) {
 
 func initInput(msgCh chan Msg) *unix.Termios {
 	oldState, err := makeRaw(int(os.Stdin.Fd()))
+	// TODO
 	if err != nil {
 		panic(err)
 	}
 
+	var (
+		readCh = make(chan []byte)
+	)
+
+	// reader
 	go func() {
 		for {
-			var buf []byte = make([]byte, 16)
-			n, err := DefaultInput.Read(buf)
+			var buf [InputReaderBufferSize]byte
+			n, err := DefaultInput.Read(buf[:])
+			// TODO
 			if err != nil {
 				panic("read err" + err.Error())
 			}
-			buf = buf[:n]
+			readCh <- buf[:n]
+		}
+	}()
 
-			// fmt.Fprintf(Log, "red: \n", string(buf))
-			if n == 1 {
-				msgCh <- MSG_KEY{Key: rune(buf[0])}
+	// parser
+	go func() {
+		var (
+			esc = false
+		)
+		for {
+			buf := <-readCh
+			fmt.Fprintf(Log, "\nred: %q(%d)\n", string(buf), len(buf))
+
+			esc = buf[0] == ANSI_ESC && len(buf) > 1
+			if esc {
+				if k, ok := esc_keys_table[string(buf)]; ok {
+					msgCh <- MSG_KEY{Key: k}
+				}
+			} else {
+				for _, b := range buf {
+					r := rune(b)
+					// single byte printable ascii
+					if r >= Key_space && r <= Key_DEL {
+						msgCh <- MSG_KEY{Key: r}
+					}
+
+					// control chars
+					if r >= Key_NUL && r <= Key_US {
+						msgCh <- MSG_KEY{Key: r}
+					}
+				}
 			}
 		}
 	}()
