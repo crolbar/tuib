@@ -23,8 +23,15 @@ const (
 	ANSI_CURSOR_HIDE      = "\x1b[?25l"
 	ANSI_CURSOR_SHOW      = "\x1b[?25h"
 	ANSI_ERASE_DISPLAY    = "\x1b[2J"
-	ANSI_ALT_SCREEN_ENTER = "\x1b[?1049h"
-	ANSI_ALT_SCREEN_LEAVE = "\x1b[?1049l"
+	ANSI_ALT_SCREEN_SET   = "\x1b[?1049h"
+	ANSI_ALT_SCREEN_RESET = "\x1b[?1049l"
+
+	ANSI_MOUSE_NORMAL_SET   = "\x1b[?1000h" // only button clicks
+	ANSI_MOUSE_NORMAL_RESET = "\x1b[?1000l"
+	ANSI_MOUSE_BUTTON_SET   = "\x1b[?1002h" // `normal` + mouse draging (press + mouse motion)
+	ANSI_MOUSE_BUTTON_RESET = "\x1b[?1002l"
+	ANSI_MOUSE_ANY_SET      = "\x1b[?1003h" // `normal` + all mouse motion
+	ANSI_MOUSE_ANY_RESET    = "\x1b[?1003l"
 
 	BORDER_VERT rune = '│'
 	BORDER_HORI rune = '─'
@@ -71,6 +78,11 @@ type (
 		Key rune
 		Mod Mod // bitmask of `Mod`
 	}
+	MSG_MOUSE struct {
+		X, Y uint16
+		Key  MouseKey
+		Mod  Mod
+	}
 )
 
 type TuibState struct {
@@ -102,7 +114,7 @@ func InitTuib() TuibState {
 	}
 
 	Out.Write([]byte(ANSI_CURSOR_HIDE))
-	Out.Write([]byte(ANSI_ALT_SCREEN_ENTER))
+	Out.Write([]byte(ANSI_ALT_SCREEN_SET))
 	Out.Write([]byte(ANSI_ERASE_DISPLAY))
 	ts.fb = initFrame(0, 0, ws.ws_col, ws.ws_row)
 
@@ -119,8 +131,27 @@ func InitTuib() TuibState {
 	return ts
 }
 
+func (ts TuibState) SetMouseTrackingNormal() {
+	Out.Write([]byte(ANSI_MOUSE_NORMAL_SET))
+}
+func (ts TuibState) ResetMouseTrackingNormal() {
+	Out.Write([]byte(ANSI_MOUSE_NORMAL_RESET))
+}
+func (ts TuibState) SetMouseTrackingButton() {
+	Out.Write([]byte(ANSI_MOUSE_BUTTON_SET))
+}
+func (ts TuibState) ResetMouseTrackingButton() {
+	Out.Write([]byte(ANSI_MOUSE_BUTTON_RESET))
+}
+func (ts TuibState) SetMouseTrackingAny() {
+	Out.Write([]byte(ANSI_MOUSE_ANY_SET))
+}
+func (ts TuibState) ResetMouseTrackingAny() {
+	Out.Write([]byte(ANSI_MOUSE_ANY_RESET))
+}
+
 func (ts TuibState) Destroy() {
-	Out.Write([]byte(ANSI_ALT_SCREEN_LEAVE))
+	Out.Write([]byte(ANSI_ALT_SCREEN_RESET))
 	Out.Write([]byte(ANSI_CURSOR_SHOW))
 	restoreTerm(ts.initTermState)
 }

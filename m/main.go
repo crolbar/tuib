@@ -90,12 +90,14 @@ func update(ts t.TuibState) {
 	case t.MSG_QUIT:
 		quit = true
 	case t.MSG_KEY:
-		fmt.Fprintf(t.Log, "key: %s\n", t.GetKeyPretty(v))
+		fmt.Fprintf(t.Log, "key: %s\n", v.String())
 
 		switch v.Key {
 		case 'q', t.Key_ETX:
 			quit = true
 		}
+	case t.MSG_MOUSE:
+		fmt.Fprintf(t.Log, "mouse: %s\n", v.String())
 
 	case t.MSG_REDRAW:
 		time.AfterFunc(time.Millisecond*8*8, func() {
@@ -106,6 +108,7 @@ func update(ts t.TuibState) {
 
 func main() {
 	ts := t.InitTuib()
+	ts.SetMouseTrackingNormal()
 	ts.MsgCh <- t.MSG_REDRAW{}
 
 	for !quit {
@@ -113,5 +116,7 @@ func main() {
 		update(ts)
 	}
 
+	// NOTE: make these not needed?
+	ts.ResetMouseTrackingNormal()
 	ts.Destroy()
 }

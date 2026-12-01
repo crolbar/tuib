@@ -49,7 +49,7 @@ func restoreTerm(state *unix.Termios) {
 	unix.IoctlSetTermios(int(DefaultInput.Fd()), unix.TCSETS, state)
 }
 
-func parseCSI(buf []byte) *MSG_KEY {
+func parseCSI(buf []byte) Msg {
 	var (
 		key       MSG_KEY
 		finalByte byte
@@ -62,7 +62,7 @@ func parseCSI(buf []byte) *MSG_KEY {
 		}
 	)
 
-	for _, b := range buf[1:] {
+	for i, b := range buf[2:] {
 		switch b {
 		case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 			sb.WriteByte(b)
@@ -73,6 +73,76 @@ func parseCSI(buf []byte) *MSG_KEY {
 				addArg()
 			}
 			finalByte = b
+
+		case 'M':
+			if i != 0 {
+				return nil
+			}
+
+			// X10 scheme adds 32 to keep these guys printable
+			var (
+				cb = buf[3] - 32
+				cx = buf[4] - 32
+				cy = buf[5] - 32
+
+				primary = cb & (1 + 2)
+				mods    = cb & (4 + 8 + 16)
+				other   = cb & (64 + 128)
+
+				key MouseKey = MouseNone
+				mod Mod      = 0
+			)
+
+			switch other {
+			// wheel up/down
+			case 64:
+				switch primary {
+				case 1:
+					key = MouseWheelDown
+				case 0:
+					key = MouseWheelDown
+				}
+			// back/forward buttons
+			case 128:
+				switch primary {
+				case 1:
+					key = MouseForward
+				case 0:
+					key = MouseBackward
+				}
+
+			default:
+				switch primary {
+				case 0:
+					key = MouseLeft
+				case 1:
+					key = MouseMiddle
+				case 2:
+					key = MouseRight
+				case 3:
+					key = MouseRelease
+				}
+			}
+
+			if mods&4 > 0 {
+				mod |= ModShift
+			}
+			if mods&8 > 0 {
+				mod |= ModAlt
+			}
+			if mods&16 > 0 {
+				mod |= ModCtrl
+			}
+
+			return &MSG_MOUSE{
+				X:   uint16(cx),
+				Y:   uint16(cy),
+				Key: key,
+				Mod: mod,
+			}
+
+		default:
+			return nil
 		}
 	}
 
@@ -152,6 +222,9 @@ func parseCSI(buf []byte) *MSG_KEY {
 		key.Key = Key_F3
 	case 'S':
 		key.Key = Key_F4
+
+	default:
+		return nil
 	}
 
 	if key.Key != 0 {
@@ -191,8 +264,10 @@ func initInput(msgCh chan Msg) *unix.Termios {
 		)
 		for {
 			buf := <-readCh
-			fmt.Fprintf(Log, "\nred: %q(%d)\n", string(buf), len(buf))
 
+			fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
+
+			// TODO: handle multiple esc sequences in one buf
 			esc = buf[0] == ANSI_ESC && len(buf) > 1
 			if esc {
 				if k, ok := esc_keys_table[string(buf)]; ok {
@@ -204,7 +279,13 @@ func initInput(msgCh chan Msg) *unix.Termios {
 				case 'O': // SS3
 				case 'P': // DCS
 				case '[': // CSI
-					msgCh <- *parseCSI(buf)
+					ev := parseCSI(buf)
+					switch e := ev.(type) {
+					case *MSG_KEY:
+						msgCh <- *e
+					case *MSG_MOUSE:
+						msgCh <- *e
+					}
 				case ']': // OSC
 				case '_': // APC
 				case '^': // PM

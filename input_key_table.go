@@ -2,6 +2,21 @@ package tuib
 
 import "fmt"
 
+type MouseKey uint8
+
+const (
+	MouseLeft MouseKey = iota
+	MouseMiddle
+	MouseRight
+	MouseRelease
+	MouseWheelUp
+	MouseWheelDown
+	// TODO: horizontal scroll
+	MouseBackward
+	MouseForward
+	MouseNone
+)
+
 const (
 	MaxRune         = '\U0010FFFF' // Maximum valid Unicode code point.
 	ReplacementChar = '\uFFFD'     // Represents invalid code points.
@@ -199,6 +214,40 @@ func GetKeyPretty(key MSG_KEY) string {
 		mods += "+"
 	}
 	return fmt.Sprintf("%s%q 0x%x(%s)", mods, key.Key, key.Key, name)
+}
+
+func (k MSG_KEY) String() string {
+	return GetKeyPretty(k)
+}
+
+func (m MSG_MOUSE) String() string {
+	mods := GetModName(m.Mod)
+	if len(mods) > 0 {
+		mods += "+"
+	}
+	name := ""
+	switch m.Key {
+	case MouseLeft:
+		name = "MouseLeft"
+	case MouseMiddle:
+		name = "MouseMiddle"
+	case MouseRight:
+		name = "MouseRight"
+	case MouseRelease:
+		name = "MouseRelease"
+	case MouseWheelUp:
+		name = "MouseWheelUp"
+	case MouseWheelDown:
+		name = "MouseWheelDown"
+	case MouseBackward:
+		name = "MouseBackward"
+	case MouseForward:
+		name = "MouseForward"
+	case MouseNone:
+		name = "MouseNone"
+	}
+
+	return fmt.Sprintf("%s%s - %d,%d", mods, name, m.X, m.Y)
 }
 
 var esc_keys_table = map[string]MSG_KEY{
