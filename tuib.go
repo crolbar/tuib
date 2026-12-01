@@ -4,8 +4,8 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
+	"tuib/ansi"
 	"tuib/in"
 	"unicode/utf8"
 	"unsafe"
@@ -20,47 +20,6 @@ var (
 
 var Log, _ = os.Create("log.txt")
 var Dump, _ = os.Create("dump.txt")
-
-const (
-	_ANSI_ESC                = '\x1b'
-	_ANSI_CSI                = "\x1b["
-	_ANSI_SGR_RESET          = "\x1b[m"
-	_ANSI_CURSOR_HIDE        = "\x1b[?25l"
-	_ANSI_CURSOR_SHOW        = "\x1b[?25h"
-	_ANSI_ERASE_DISPLAY      = "\x1b[2J"
-	_ANSI_ALT_SCREEN_SET     = "\x1b[?1049h"
-	_ANSI_ALT_SCREEN_RESET   = "\x1b[?1049l"
-	_ANSI_MOUSE_NORMAL_SET   = "\x1b[?1000h" // only button clicks
-	_ANSI_MOUSE_NORMAL_RESET = "\x1b[?1000l"
-	_ANSI_MOUSE_BUTTON_SET   = "\x1b[?1002h" // `normal` + mouse draging (press + mouse motion)
-	_ANSI_MOUSE_BUTTON_RESET = "\x1b[?1002l"
-	_ANSI_MOUSE_ANY_SET      = "\x1b[?1003h" // `normal` + all mouse motion
-	_ANSI_MOUSE_ANY_RESET    = "\x1b[?1003l"
-)
-
-var (
-	_ANSI_CUP = func(y, x int) string {
-		ys := strconv.Itoa(y)
-		xs := strconv.Itoa(x)
-		return _ANSI_CSI + ys + ";" + xs + "H"
-	}
-	_ANSI_FG_RGB = func(c Color) string {
-		var (
-			_r = strconv.Itoa(int(c.R))
-			_g = strconv.Itoa(int(c.G))
-			_b = strconv.Itoa(int(c.B))
-		)
-		return _ANSI_CSI + "38;2;" + _r + ";" + _g + ";" + _b + "m"
-	}
-	_ANSI_BG_RGB = func(c Color) string {
-		var (
-			_r = strconv.Itoa(int(c.R))
-			_g = strconv.Itoa(int(c.G))
-			_b = strconv.Itoa(int(c.B))
-		)
-		return _ANSI_CSI + "48;2;" + _r + ";" + _g + ";" + _b + "m"
-	}
-)
 
 type Mod uint8
 
@@ -128,9 +87,9 @@ func InitTuib() (*TuibState, error) {
 
 	ts.fb = initFrame(0, 0, ws.ws_col, ws.ws_row)
 
-	ts.out.Write([]byte(_ANSI_CURSOR_HIDE))
-	ts.out.Write([]byte(_ANSI_ALT_SCREEN_SET))
-	ts.out.Write([]byte(_ANSI_ERASE_DISPLAY))
+	ts.out.Write(ansi.CURSOR_HIDE)
+	ts.out.Write(ansi.ALT_SCREEN_SET)
+	ts.out.Write(ansi.ERASE_DISPLAY)
 
 	// TODO expose this
 	sigChan := make(chan os.Signal, 1)
@@ -149,27 +108,27 @@ func InitTuib() (*TuibState, error) {
 }
 
 func (ts TuibState) SetMouseTrackingNormal() {
-	ts.out.Write([]byte(_ANSI_MOUSE_NORMAL_SET))
+	ts.out.Write(ansi.MOUSE_NORMAL_SET)
 }
 func (ts TuibState) ResetMouseTrackingNormal() {
-	ts.out.Write([]byte(_ANSI_MOUSE_NORMAL_RESET))
+	ts.out.Write(ansi.MOUSE_NORMAL_RESET)
 }
 func (ts TuibState) SetMouseTrackingButton() {
-	ts.out.Write([]byte(_ANSI_MOUSE_BUTTON_SET))
+	ts.out.Write(ansi.MOUSE_BUTTON_SET)
 }
 func (ts TuibState) ResetMouseTrackingButton() {
-	ts.out.Write([]byte(_ANSI_MOUSE_BUTTON_RESET))
+	ts.out.Write(ansi.MOUSE_BUTTON_RESET)
 }
 func (ts TuibState) SetMouseTrackingAny() {
-	ts.out.Write([]byte(_ANSI_MOUSE_ANY_SET))
+	ts.out.Write(ansi.MOUSE_ANY_SET)
 }
 func (ts TuibState) ResetMouseTrackingAny() {
-	ts.out.Write([]byte(_ANSI_MOUSE_ANY_RESET))
+	ts.out.Write(ansi.MOUSE_ANY_RESET)
 }
 
 func (ts TuibState) Destroy() {
-	ts.out.Write([]byte(_ANSI_ALT_SCREEN_RESET))
-	ts.out.Write([]byte(_ANSI_CURSOR_SHOW))
+	ts.out.Write(ansi.ALT_SCREEN_RESET)
+	ts.out.Write(ansi.CURSOR_SHOW)
 	ts.restoreTerm()
 }
 
@@ -226,26 +185,26 @@ func (ts TuibState) Render() {
 				}
 
 				if should_update_cursor {
-					b = append(b, []byte(_ANSI_CUP(
-						int(frame.Row+1+i),
-						int(frame.Column+1+j),
-					))...)
+					b = append(b, ansi.CUP(
+						frame.Row+1+i,
+						frame.Column+1+j,
+					)...)
 					should_update_cursor = false
 				}
 
 				if cell.Fg != ColorTransparent {
-					b = append(b, []byte(_ANSI_FG_RGB(cell.Fg))...)
+					b = append(b, ansi.FG_RGB(cell.Fg.R, cell.Fg.G, cell.Fg.B)...)
 					should_reset_attrs = true
 				}
 				if cell.Bg != ColorTransparent {
-					b = append(b, []byte(_ANSI_BG_RGB(cell.Bg))...)
+					b = append(b, ansi.BG_RGB(cell.Bg.R, cell.Bg.G, cell.Bg.B)...)
 					should_reset_attrs = true
 				}
 
 				b = utf8.AppendRune(b, cell.Ch)
 
 				if should_reset_attrs {
-					b = append(b, []byte(_ANSI_SGR_RESET)...)
+					b = append(b, ansi.SGR_RESET...)
 					should_reset_attrs = false
 				}
 			}
@@ -256,5 +215,5 @@ func (ts TuibState) Render() {
 
 	// fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d (%q)\n",
 	// 	len(frameList), frameList, len(b), b)
-	Dump.WriteAt(append([]byte(_ANSI_ERASE_DISPLAY), b...), 0)
+	Dump.WriteAt(append(ansi.ERASE_DISPLAY, b...), 0)
 }

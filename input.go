@@ -6,8 +6,10 @@ import (
 	"os"
 	"strings"
 
-	"golang.org/x/sys/unix"
+	"tuib/ansi"
 	"tuib/in"
+
+	"golang.org/x/sys/unix"
 )
 
 const _InputReaderBufferSize = 256
@@ -316,7 +318,7 @@ func inputParser(readCh chan []byte, msgCh chan Msg) {
 		fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
 
 		// TODO: handle multiple esc sequences in one buf
-		esc = buf[0] == _ANSI_ESC && len(buf) > 1
+		esc = buf[0] == ansi.ESC && len(buf) > 1
 		if esc {
 			if k, ok := esc_keys_table[string(buf)]; ok {
 				msgCh <- k
