@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 	t "tuib"
+	"tuib/in"
 )
 
 var (
@@ -61,7 +62,7 @@ func view(ts *t.TuibState) {
 		f.Border()
 		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
-	fr3[0].Border(t.Red)
+	fr3[0].Border(t.ColorRed)
 
 	fr3[1].Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
 		t.VCenter, t.HCenter)
@@ -93,7 +94,7 @@ func update(ts *t.TuibState) {
 		fmt.Fprintf(t.Log, "key: %s\n", v.String())
 
 		switch v.Key {
-		case 'q', t.Key_ETX:
+		case 'q', in.Key_ETX:
 			quit = true
 		}
 	case t.MSG_MOUSE:

@@ -7,9 +7,84 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+	"tuib/in"
 )
 
-const InputReaderBufferSize = 256
+const _InputReaderBufferSize = 256
+
+var esc_keys_table = map[string]MSG_KEY{
+	"\x1bOP": {Key: in.Key_F1},
+	"\x1bOQ": {Key: in.Key_F2},
+	"\x1bOR": {Key: in.Key_F3},
+	"\x1bOS": {Key: in.Key_F4},
+}
+
+func GetKeyName(key rune) string {
+	return in.Keys_rev_table[key]
+}
+
+func GetModName(mods Mod) string {
+	var s string
+	if mods&ModAlt > 0 {
+		s += "alt"
+	}
+	if mods&ModShift > 0 {
+		if len(s) > 0 {
+			s += "+"
+		}
+		s += "shift"
+	}
+	if mods&ModCtrl > 0 {
+		if len(s) > 0 {
+			s += "+"
+		}
+		s += "ctrl"
+	}
+	return s
+}
+
+func GetKeyPretty(key MSG_KEY) string {
+	name := GetKeyName(key.Key)
+	mods := GetModName(key.Mod)
+	if len(mods) > 0 {
+		mods += "+"
+	}
+	return fmt.Sprintf("%s%q 0x%x(%s)", mods, key.Key, key.Key, name)
+}
+
+func (k MSG_KEY) String() string {
+	return GetKeyPretty(k)
+}
+
+func (m MSG_MOUSE) String() string {
+	mods := GetModName(m.Mod)
+	if len(mods) > 0 {
+		mods += "+"
+	}
+	name := ""
+	switch m.Key {
+	case in.MouseLeft:
+		name = "MouseLeft"
+	case in.MouseMiddle:
+		name = "MouseMiddle"
+	case in.MouseRight:
+		name = "MouseRight"
+	case in.MouseRelease:
+		name = "MouseRelease"
+	case in.MouseWheelUp:
+		name = "MouseWheelUp"
+	case in.MouseWheelDown:
+		name = "MouseWheelDown"
+	case in.MouseBackward:
+		name = "MouseBackward"
+	case in.MouseForward:
+		name = "MouseForward"
+	case in.MouseNone:
+		name = "MouseNone"
+	}
+
+	return fmt.Sprintf("%s%s - %d,%d", mods, name, m.X, m.Y)
+}
 
 func makeRaw(fd int) (*unix.Termios, error) {
 	termios, err := unix.IoctlGetTermios(fd, unix.TCGETS)
@@ -74,8 +149,8 @@ func parseCSI(buf []byte) Msg {
 				mods    = cb & (4 + 8 + 16)
 				other   = cb & (64 + 128)
 
-				key MouseKey = MouseNone
-				mod Mod      = 0
+				key in.MouseKey = in.MouseNone
+				mod Mod         = 0
 			)
 
 			switch other {
@@ -83,29 +158,29 @@ func parseCSI(buf []byte) Msg {
 			case 64:
 				switch primary {
 				case 1:
-					key = MouseWheelDown
+					key = in.MouseWheelDown
 				case 0:
-					key = MouseWheelDown
+					key = in.MouseWheelDown
 				}
 			// back/forward buttons
 			case 128:
 				switch primary {
 				case 1:
-					key = MouseForward
+					key = in.MouseForward
 				case 0:
-					key = MouseBackward
+					key = in.MouseBackward
 				}
 
 			default:
 				switch primary {
 				case 0:
-					key = MouseLeft
+					key = in.MouseLeft
 				case 1:
-					key = MouseMiddle
+					key = in.MouseMiddle
 				case 2:
-					key = MouseRight
+					key = in.MouseRight
 				case 3:
-					key = MouseRelease
+					key = in.MouseRelease
 				}
 			}
 
@@ -154,59 +229,59 @@ func parseCSI(buf []byte) Msg {
 	case '~':
 		switch args[0] {
 		case "1":
-			key.Key = Key_home
+			key.Key = in.Key_home
 		case "2":
-			key.Key = Key_insert
+			key.Key = in.Key_insert
 		case "3":
-			key.Key = Key_delete
+			key.Key = in.Key_delete
 		case "4":
-			key.Key = Key_end
+			key.Key = in.Key_end
 		case "5":
-			key.Key = Key_pgup
+			key.Key = in.Key_pgup
 		case "6":
-			key.Key = Key_pgdown
+			key.Key = in.Key_pgdown
 
 		case "15":
-			key.Key = Key_F5
+			key.Key = in.Key_F5
 		case "17":
-			key.Key = Key_F6
+			key.Key = in.Key_F6
 		case "18":
-			key.Key = Key_F7
+			key.Key = in.Key_F7
 		case "19":
-			key.Key = Key_F8
+			key.Key = in.Key_F8
 		case "20":
-			key.Key = Key_F9
+			key.Key = in.Key_F9
 		case "21":
-			key.Key = Key_F10
+			key.Key = in.Key_F10
 		case "23":
-			key.Key = Key_F11
+			key.Key = in.Key_F11
 		case "24":
-			key.Key = Key_F12
+			key.Key = in.Key_F12
 		}
 
 	case 'A':
-		key.Key = Key_up
+		key.Key = in.Key_up
 	case 'B':
-		key.Key = Key_down
+		key.Key = in.Key_down
 	case 'C':
-		key.Key = Key_right
+		key.Key = in.Key_right
 	case 'D':
-		key.Key = Key_left
+		key.Key = in.Key_left
 	case 'E':
-		key.Key = Key_begin
+		key.Key = in.Key_begin
 	case 'F':
-		key.Key = Key_end
+		key.Key = in.Key_end
 	case 'H':
-		key.Key = Key_home
+		key.Key = in.Key_home
 
 	case 'P':
-		key.Key = Key_F1
+		key.Key = in.Key_F1
 	case 'Q':
-		key.Key = Key_F2
+		key.Key = in.Key_F2
 	case 'R':
-		key.Key = Key_F3
+		key.Key = in.Key_F3
 	case 'S':
-		key.Key = Key_F4
+		key.Key = in.Key_F4
 
 	default:
 		return nil
@@ -220,7 +295,7 @@ func parseCSI(buf []byte) Msg {
 
 func inputReader(r io.Reader, readCh chan []byte) {
 	for {
-		var buf [InputReaderBufferSize]byte
+		var buf [_InputReaderBufferSize]byte
 		n, err := r.Read(buf[:])
 		// TODO
 		if err != nil {
@@ -229,6 +304,7 @@ func inputReader(r io.Reader, readCh chan []byte) {
 		readCh <- buf[:n]
 	}
 }
+
 func inputParser(readCh chan []byte, msgCh chan Msg) {
 
 	var (
@@ -240,7 +316,7 @@ func inputParser(readCh chan []byte, msgCh chan Msg) {
 		fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
 
 		// TODO: handle multiple esc sequences in one buf
-		esc = buf[0] == ANSI_ESC && len(buf) > 1
+		esc = buf[0] == _ANSI_ESC && len(buf) > 1
 		if esc {
 			if k, ok := esc_keys_table[string(buf)]; ok {
 				msgCh <- k
@@ -274,10 +350,10 @@ func inputParser(readCh chan []byte, msgCh chan Msg) {
 				r := rune(b)
 				switch {
 				// single byte printable ascii
-				case r >= Key_space && r <= Key_tilde:
+				case r >= in.Key_space && r <= in.Key_tilde:
 					fallthrough
 				// control chars
-				case (r >= Key_NUL && r <= Key_US) || r == Key_DEL:
+				case (r >= in.Key_NUL && r <= in.Key_US) || r == in.Key_DEL:
 					msgCh <- MSG_KEY{Key: r}
 				}
 			}

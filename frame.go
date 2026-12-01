@@ -9,8 +9,11 @@ import (
 var (
 	DefaultTextValign  = Top
 	DefaultTextHalign  = Left
-	DefaultTextFgColor = Transparent
-	DefaultTextBgColor = Transparent
+	DefaultTextFgColor = ColorTransparent
+	DefaultTextBgColor = ColorTransparent
+
+	DefaultBorderVert rune = '│'
+	DefaultBorderHori rune = '─'
 )
 
 type Alignment int
@@ -29,12 +32,12 @@ type Color struct {
 }
 
 var (
-	White       = Color{255, 255, 255, 255}
-	Red         = Color{255, 0, 0, 255}
-	Green       = Color{0, 255, 0, 255}
-	Blue        = Color{0, 0, 255, 255}
-	Black       = Color{0, 0, 0, 255}
-	Transparent = Color{0, 0, 0, 0}
+	ColorWhite       = Color{255, 255, 255, 255}
+	ColorRed         = Color{255, 0, 0, 255}
+	ColorGreen       = Color{0, 255, 0, 255}
+	ColorBlue        = Color{0, 0, 255, 255}
+	ColorBlack       = Color{0, 0, 0, 255}
+	ColorTransparent = Color{0, 0, 0, 0}
 )
 
 type Cell struct {
@@ -194,8 +197,8 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 
 func (f *Frame) Border(color ...Color) {
 	var (
-		fg       = Transparent
-		bg       = Transparent
+		fg       = ColorTransparent
+		bg       = ColorTransparent
 		colorLen = len(color)
 	)
 	if colorLen == 1 {
@@ -205,20 +208,20 @@ func (f *Frame) Border(color ...Color) {
 		fg = color[1]
 	}
 	for i := range f.Height {
-		f.contents[i][0].Ch = BORDER_VERT
+		f.contents[i][0].Ch = DefaultBorderVert
 		f.contents[i][0].Fg = fg
 		f.contents[i][0].Bg = bg
 
-		f.contents[i][f.Width-1].Ch = BORDER_VERT
+		f.contents[i][f.Width-1].Ch = DefaultBorderVert
 		f.contents[i][f.Width-1].Fg = fg
 		f.contents[i][f.Width-1].Bg = bg
 	}
 	for i := range f.Width {
-		f.contents[0][i].Ch = BORDER_HORI
+		f.contents[0][i].Ch = DefaultBorderHori
 		f.contents[0][i].Fg = fg
 		f.contents[0][i].Bg = bg
 
-		f.contents[f.Height-1][i].Ch = BORDER_HORI
+		f.contents[f.Height-1][i].Ch = DefaultBorderHori
 		f.contents[f.Height-1][i].Fg = fg
 		f.contents[f.Height-1][i].Bg = bg
 	}

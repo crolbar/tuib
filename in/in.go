@@ -1,6 +1,4 @@
-package tuib
-
-import "fmt"
+package in
 
 type MouseKey uint8
 
@@ -18,13 +16,13 @@ const (
 )
 
 const (
-	MaxRune         = '\U0010FFFF' // Maximum valid Unicode code point.
-	ReplacementChar = '\uFFFD'     // Represents invalid code points.
-	MaxASCII        = '\u007F'     // maximum ASCII value.
-	MaxLatin1       = '\u00FF'     // maximum Latin-1 value.
+	_MaxRune         = '\U0010FFFF' // Maximum valid Unicode code point.
+	_ReplacementChar = '\uFFFD'     // Represents invalid code points.
+	_MaxASCII        = '\u007F'     // maximum ASCII value.
+	_MaxLatin1       = '\u00FF'     // maximum Latin-1 value.
 )
 
-var keys_rev_table = map[rune]string{
+var Keys_rev_table = map[rune]string{
 	Key_NUL: "Key_NUL",
 	Key_SOH: "Key_SOH",
 	Key_STX: "Key_STX",
@@ -183,84 +181,11 @@ var keys_rev_table = map[rune]string{
 	Key_F12: "Key_F12",
 }
 
-func GetKeyName(key rune) string {
-	return keys_rev_table[key]
-}
-
-func GetModName(mods Mod) string {
-	var s string
-	if mods&ModAlt > 0 {
-		s += "alt"
-	}
-	if mods&ModShift > 0 {
-		if len(s) > 0 {
-			s += "+"
-		}
-		s += "shift"
-	}
-	if mods&ModCtrl > 0 {
-		if len(s) > 0 {
-			s += "+"
-		}
-		s += "ctrl"
-	}
-	return s
-}
-
-func GetKeyPretty(key MSG_KEY) string {
-	name := GetKeyName(key.Key)
-	mods := GetModName(key.Mod)
-	if len(mods) > 0 {
-		mods += "+"
-	}
-	return fmt.Sprintf("%s%q 0x%x(%s)", mods, key.Key, key.Key, name)
-}
-
-func (k MSG_KEY) String() string {
-	return GetKeyPretty(k)
-}
-
-func (m MSG_MOUSE) String() string {
-	mods := GetModName(m.Mod)
-	if len(mods) > 0 {
-		mods += "+"
-	}
-	name := ""
-	switch m.Key {
-	case MouseLeft:
-		name = "MouseLeft"
-	case MouseMiddle:
-		name = "MouseMiddle"
-	case MouseRight:
-		name = "MouseRight"
-	case MouseRelease:
-		name = "MouseRelease"
-	case MouseWheelUp:
-		name = "MouseWheelUp"
-	case MouseWheelDown:
-		name = "MouseWheelDown"
-	case MouseBackward:
-		name = "MouseBackward"
-	case MouseForward:
-		name = "MouseForward"
-	case MouseNone:
-		name = "MouseNone"
-	}
-
-	return fmt.Sprintf("%s%s - %d,%d", mods, name, m.X, m.Y)
-}
-
-var esc_keys_table = map[string]MSG_KEY{
-	"\x1bOP": {Key: Key_F1},
-	"\x1bOQ": {Key: Key_F2},
-	"\x1bOR": {Key: Key_F3},
-	"\x1bOS": {Key: Key_F4},
-}
 
 const (
 	// special keys
 
-	Key_up = MaxRune + iota + 1
+	Key_up = _MaxRune + iota + 1
 	Key_down
 	Key_right
 	Key_left
