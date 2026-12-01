@@ -13,7 +13,7 @@ var (
 	lastRender = time.Now()
 )
 
-func view(ts t.TuibState) {
+func view(ts *t.TuibState) {
 	f := ts.GetFrame()
 	f.Children = make([]*t.Frame, 0)
 
@@ -85,7 +85,7 @@ func view(ts t.TuibState) {
 
 }
 
-func update(ts t.TuibState) {
+func update(ts *t.TuibState) {
 	switch v := (<-ts.MsgCh).(type) {
 	case t.MSG_QUIT:
 		quit = true
@@ -107,9 +107,13 @@ func update(ts t.TuibState) {
 }
 
 func main() {
-	ts := t.InitTuib()
+	ts, err := t.InitTuib()
+	if err != nil {
+		panic(err)
+	}
+
 	ts.SetMouseTrackingNormal()
-	ts.MsgCh <- t.MSG_REDRAW{}
+	go func() { ts.MsgCh <- t.MSG_REDRAW{} }()
 
 	for !quit {
 		view(ts)

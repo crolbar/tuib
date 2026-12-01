@@ -2,25 +2,14 @@ package tuib
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
 	"golang.org/x/sys/unix"
 )
 
-var (
-	DefaultInput *os.File = os.Stdin
-)
-
 const InputReaderBufferSize = 256
-
-// func openTTY() (inTty, outTty *os.File, err error) {
-// 	f, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
-// 	if err != nil {
-// 		return nil, nil, err //nolint:wrapcheck
-// 	}
-// 	return f, f, nil
-// }
 
 func makeRaw(fd int) (*unix.Termios, error) {
 	termios, err := unix.IoctlGetTermios(fd, unix.TCGETS)
@@ -43,10 +32,6 @@ func makeRaw(fd int) (*unix.Termios, error) {
 	}
 
 	return &oldState, nil
-}
-
-func restoreTerm(state *unix.Termios) {
-	unix.IoctlSetTermios(int(DefaultInput.Fd()), unix.TCSETS, state)
 }
 
 func parseCSI(buf []byte) Msg {
@@ -233,85 +218,91 @@ func parseCSI(buf []byte) Msg {
 	return nil
 }
 
-func initInput(msgCh chan Msg) *unix.Termios {
-	oldState, err := makeRaw(int(os.Stdin.Fd()))
-	// TODO
-	if err != nil {
-		panic(err)
+func inputReader(r io.Reader, readCh chan []byte) {
+	for {
+		var buf [InputReaderBufferSize]byte
+		n, err := r.Read(buf[:])
+		// TODO
+		if err != nil {
+			panic("read err" + err.Error())
+		}
+		readCh <- buf[:n]
 	}
+}
+func inputParser(readCh chan []byte, msgCh chan Msg) {
+
+	var (
+		esc = false
+	)
+	for {
+		buf := <-readCh
+
+		fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
+
+		// TODO: handle multiple esc sequences in one buf
+		esc = buf[0] == ANSI_ESC && len(buf) > 1
+		if esc {
+			if k, ok := esc_keys_table[string(buf)]; ok {
+				msgCh <- k
+				continue
+			}
+
+			switch buf[1] {
+			case 'O': // SS3
+			case 'P': // DCS
+			case '[': // CSI
+				ev := parseCSI(buf)
+				switch e := ev.(type) {
+				case *MSG_KEY:
+					msgCh <- *e
+				case *MSG_MOUSE:
+					msgCh <- *e
+				}
+			case ']': // OSC
+			case '_': // APC
+			case '^': // PM
+			case 'X': // SOS
+
+			// alt + key
+			default:
+				if len(buf) == 2 {
+					msgCh <- MSG_KEY{Key: rune(buf[1]), Mod: ModAlt}
+				}
+			}
+		} else {
+			for _, b := range buf {
+				r := rune(b)
+				switch {
+				// single byte printable ascii
+				case r >= Key_space && r <= Key_tilde:
+					fallthrough
+				// control chars
+				case (r >= Key_NUL && r <= Key_US) || r == Key_DEL:
+					msgCh <- MSG_KEY{Key: r}
+				}
+			}
+		}
+	}
+}
+
+func (ts *TuibState) initInput() error {
+	oldState, err := makeRaw(int(os.Stdin.Fd()))
+	if err != nil {
+		return err
+	}
+
+	ts.initTermState = oldState
 
 	var (
 		readCh = make(chan []byte)
 	)
 
-	// reader
-	go func() {
-		for {
-			var buf [InputReaderBufferSize]byte
-			n, err := DefaultInput.Read(buf[:])
-			// TODO
-			if err != nil {
-				panic("read err" + err.Error())
-			}
-			readCh <- buf[:n]
-		}
-	}()
+	go inputReader(ts.in, readCh)
+	go inputParser(readCh, ts.MsgCh)
 
-	// parser
-	go func() {
-		var (
-			esc = false
-		)
-		for {
-			buf := <-readCh
+	return nil
+}
 
-			fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
-
-			// TODO: handle multiple esc sequences in one buf
-			esc = buf[0] == ANSI_ESC && len(buf) > 1
-			if esc {
-				if k, ok := esc_keys_table[string(buf)]; ok {
-					msgCh <- k
-					continue
-				}
-
-				switch buf[1] {
-				case 'O': // SS3
-				case 'P': // DCS
-				case '[': // CSI
-					ev := parseCSI(buf)
-					switch e := ev.(type) {
-					case *MSG_KEY:
-						msgCh <- *e
-					case *MSG_MOUSE:
-						msgCh <- *e
-					}
-				case ']': // OSC
-				case '_': // APC
-				case '^': // PM
-				case 'X': // SOS
-
-				// alt + key
-				default:
-					if len(buf) == 2 {
-						msgCh <- MSG_KEY{Key: rune(buf[1]), Mod: ModAlt}
-					}
-				}
-			} else {
-				for _, b := range buf {
-					r := rune(b)
-					switch {
-					// single byte printable ascii
-					case r >= Key_space && r <= Key_tilde:
-						fallthrough
-					// control chars
-					case (r >= Key_NUL && r <= Key_US) || r == Key_DEL:
-						msgCh <- MSG_KEY{Key: r}
-					}
-				}
-			}
-		}
-	}()
-
-	return oldState
+func (ts TuibState) restoreTerm() {
+	unix.IoctlSetTermios(int(ts.inFd), unix.TCSETS, ts.initTermState)
 }

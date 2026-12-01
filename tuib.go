@@ -1,7 +1,7 @@
 package tuib
 
 import (
-	// "fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strconv"
@@ -12,7 +12,11 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-var Out = os.Stdout
+var (
+	DefaultInput  = os.Stdin
+	DefaultOutput = os.Stdout
+)
+
 var Log, _ = os.Create("log.txt")
 var Dump, _ = os.Create("dump.txt")
 
@@ -89,6 +93,11 @@ type TuibState struct {
 	MsgCh chan Msg
 	fb    *Frame
 
+	out   io.Writer
+	outFd uintptr
+	in    io.Reader
+	inFd  uintptr
+
 	initTermState *unix.Termios
 }
 
@@ -99,24 +108,32 @@ type winsize struct {
 	ws_ypixel uint16
 }
 
-func InitTuib() TuibState {
-	ts := TuibState{}
-	ts.MsgCh = make(chan Msg, 10)
+func InitTuib() (*TuibState, error) {
+	ts := &TuibState{}
+	ts.MsgCh = make(chan Msg)
+
+	ts.out = DefaultOutput
+	ts.outFd = DefaultOutput.Fd()
+	ts.in = DefaultInput
+	ts.inFd = DefaultInput.Fd()
 
 	ws := winsize{}
-	_, _, err := syscall.Syscall(syscall.SYS_IOCTL,
-		Out.Fd(),
-		uintptr(syscall.TIOCGWINSZ),
-		uintptr(unsafe.Pointer(&ws)))
+	{
+		_, _, err := syscall.Syscall(syscall.SYS_IOCTL,
+			ts.outFd,
+			uintptr(syscall.TIOCGWINSZ),
+			uintptr(unsafe.Pointer(&ws)))
 
-	if err != 0 {
-		panic(err.Error())
+		if err != 0 {
+			return nil, err
+		}
 	}
 
-	Out.Write([]byte(ANSI_CURSOR_HIDE))
-	Out.Write([]byte(ANSI_ALT_SCREEN_SET))
-	Out.Write([]byte(ANSI_ERASE_DISPLAY))
 	ts.fb = initFrame(0, 0, ws.ws_col, ws.ws_row)
+
+	ts.out.Write([]byte(ANSI_CURSOR_HIDE))
+	ts.out.Write([]byte(ANSI_ALT_SCREEN_SET))
+	ts.out.Write([]byte(ANSI_ERASE_DISPLAY))
 
 	// TODO expose this
 	sigChan := make(chan os.Signal, 1)
@@ -126,34 +143,37 @@ func InitTuib() TuibState {
 		ts.MsgCh <- MSG_QUIT{}
 	}()
 
-	ts.initTermState = initInput(ts.MsgCh)
+	err := ts.initInput()
+	if err != nil {
+		return nil, err
+	}
 
-	return ts
+	return ts, nil
 }
 
 func (ts TuibState) SetMouseTrackingNormal() {
-	Out.Write([]byte(ANSI_MOUSE_NORMAL_SET))
+	ts.out.Write([]byte(ANSI_MOUSE_NORMAL_SET))
 }
 func (ts TuibState) ResetMouseTrackingNormal() {
-	Out.Write([]byte(ANSI_MOUSE_NORMAL_RESET))
+	ts.out.Write([]byte(ANSI_MOUSE_NORMAL_RESET))
 }
 func (ts TuibState) SetMouseTrackingButton() {
-	Out.Write([]byte(ANSI_MOUSE_BUTTON_SET))
+	ts.out.Write([]byte(ANSI_MOUSE_BUTTON_SET))
 }
 func (ts TuibState) ResetMouseTrackingButton() {
-	Out.Write([]byte(ANSI_MOUSE_BUTTON_RESET))
+	ts.out.Write([]byte(ANSI_MOUSE_BUTTON_RESET))
 }
 func (ts TuibState) SetMouseTrackingAny() {
-	Out.Write([]byte(ANSI_MOUSE_ANY_SET))
+	ts.out.Write([]byte(ANSI_MOUSE_ANY_SET))
 }
 func (ts TuibState) ResetMouseTrackingAny() {
-	Out.Write([]byte(ANSI_MOUSE_ANY_RESET))
+	ts.out.Write([]byte(ANSI_MOUSE_ANY_RESET))
 }
 
 func (ts TuibState) Destroy() {
-	Out.Write([]byte(ANSI_ALT_SCREEN_RESET))
-	Out.Write([]byte(ANSI_CURSOR_SHOW))
-	restoreTerm(ts.initTermState)
+	ts.out.Write([]byte(ANSI_ALT_SCREEN_RESET))
+	ts.out.Write([]byte(ANSI_CURSOR_SHOW))
+	ts.restoreTerm()
 }
 
 func (ts TuibState) GetFrame() *Frame {
@@ -235,7 +255,7 @@ func (ts TuibState) Render() {
 		}
 	}
 
-	Out.Write(b)
+	ts.out.Write(b)
 
 	// fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d (%q)\n",
 	// 	len(frameList), frameList, len(b), b)
