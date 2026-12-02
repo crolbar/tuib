@@ -14,7 +14,7 @@ var (
 	lastRender = time.Now()
 )
 
-func view(ts *t.TuibState) {
+func view(ts t.Tuib) {
 	f := ts.GetFrame()
 	f.Children = make([]*t.Frame, 0)
 
@@ -86,8 +86,8 @@ func view(ts *t.TuibState) {
 
 }
 
-func update(ts *t.TuibState) {
-	switch v := (<-ts.MsgCh).(type) {
+func update(ts t.Tuib) {
+	switch v := ts.RecvMsg().(type) {
 	case t.MSG_QUIT:
 		quit = true
 	case t.MSG_KEY:
@@ -102,7 +102,7 @@ func update(ts *t.TuibState) {
 
 	case t.MSG_REDRAW:
 		time.AfterFunc(time.Millisecond*8*8, func() {
-			ts.MsgCh <- t.MSG_REDRAW{}
+			ts.SendMsg(t.MSG_REDRAW{})
 		})
 	}
 }
@@ -114,7 +114,7 @@ func main() {
 	}
 
 	ts.SetMouseTrackingNormal()
-	go func() { ts.MsgCh <- t.MSG_REDRAW{} }()
+	go ts.SendMsg(t.MSG_REDRAW{})
 
 	for !quit {
 		view(ts)

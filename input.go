@@ -14,6 +14,14 @@ import (
 
 const _InputReaderBufferSize = 256
 
+type Mod uint8
+
+const (
+	ModShift Mod = 0x01
+	ModCtrl  Mod = 0x02
+	ModAlt   Mod = 0x04
+)
+
 var esc_keys_table = map[string]MSG_KEY{
 	"\x1bOP": {Key: in.Key_F1},
 	"\x1bOQ": {Key: in.Key_F2},
@@ -378,12 +386,12 @@ func (ts *TuibState) initInput() error {
 		readCh = make(chan []byte)
 	)
 
-	go ts.inputReader(ts.in, readCh)
+	go ts.inputReader(ts.In, readCh)
 	go ts.inputParser(readCh)
 
 	return nil
 }
 
 func (ts TuibState) restoreTerm() {
-	unix.IoctlSetTermios(int(ts.inFd), unix.TCSETS, ts.initTermState)
+	unix.IoctlSetTermios(int(ts.InFd), unix.TCSETS, ts.initTermState)
 }
