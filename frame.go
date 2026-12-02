@@ -56,14 +56,17 @@ type Frame struct {
 	Parent        *Frame
 	Children      []*Frame
 	contents      []Line
+
+	ts *TuibState
 }
 
-func initFrame(c, r, w, h uint16) *Frame {
+func initFrame(c, r, w, h uint16, ts *TuibState) *Frame {
 	f := Frame{
 		Column: c,
 		Row:    r,
 		Width:  w,
 		Height: h,
+		ts:     ts,
 	}
 	f.Clear()
 
@@ -76,6 +79,17 @@ func (f Frame) String() string {
 		f.Row,
 		f.Width,
 		f.Height)
+}
+
+// get a frame from the frameMap using an id given to the split,
+// or set from the above method
+func (f Frame) GetFrame(k FrameKey) *Frame {
+	return f.ts.frameMap[k]
+}
+
+// set a key `k` for the frame `f`, to be used in GetFrame()
+func (f *Frame) SetFrameKey(k FrameKey) {
+	f.ts.frameMap[k] = f
 }
 
 // TODO: support for special chars like \n, \r, \t, etc..
@@ -250,15 +264,17 @@ func (f *Frame) Clear() {
 }
 
 func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
-	if len(splits) <= 1 {
-		return []*Frame{}
+	var (
+		frames    = make([]*Frame, 0)
+		splitsLen = len(splits)
+	)
+
+	if splitsLen <= 1 {
+		return frames
 	}
 	if orientation != Vertical && orientation != Horizontal {
-		return []*Frame{}
+		return frames
 	}
-
-	frames := make([]*Frame, 0)
-	splitsLen := len(splits)
 
 	var prevEndX, prevEndY uint16 = f.Column, f.Row
 	for i, split := range splits {
@@ -288,11 +304,10 @@ func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
 				v = f.Height
 			}
 
-			switch split.valType {
+			switch split.ValType {
 			case Min:
 			case Percantage:
-				n := math.Round(float64(v) * (float64(split.val) / float64(100)))
-				// Log.Write([]byte(fmt.Sprintf("\nn: %d\n", n)))
+				n := math.Round(float64(v) * (float64(split.Val) / float64(100)))
 				v = uint16(n)
 			case Length:
 			case Max:
@@ -338,10 +353,20 @@ func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
 		prevEndX = c + w
 		prevEndY = r + h
 
-		frame := initFrame(c, r, w, h)
+		frame := initFrame(c, r, w, h, f.ts)
 		frame.Parent = f
-		frames = append(frames, frame)
 		f.Children = append(f.Children, frame)
+
+		{
+			var id = split.Id
+			if id == -1 {
+				id = f.ts.lastFrameKey
+				f.ts.lastFrameKey -= 1
+			}
+			f.ts.frameMap[id] = frame
+		}
+
+		frames = append(frames, frame)
 	}
 
 	return frames

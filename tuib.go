@@ -60,9 +60,9 @@ type Tuib interface {
 	Destroy()
 
 	// returns the root frame
-	GetFrame() *Frame
+	GetRootFrame() *Frame
 	// call after you are done with the root frame you got from `GetFrame()`
-	FreeFrame()
+	FreeRootFrame()
 
 	/*
 		Sets a function that would run on terminal resize (`SIGWINCH`).
@@ -95,7 +95,10 @@ type TuibState struct {
 	genLayoutF     func(rootFrame *Frame, data ...any)
 	genLayoutFData any
 
-	frameLayout []*Frame
+	lastFrameKey FrameKey
+
+	frameMap    map[FrameKey]*Frame
+	frameLayout []*Frame // BFS reverse ordered frames
 
 	Out           io.Writer
 	OutFd         uintptr
@@ -103,6 +106,8 @@ type TuibState struct {
 	InFd          uintptr
 	initTermState *unix.Termios
 }
+
+type FrameKey int
 
 type Msg any
 
@@ -146,6 +151,8 @@ func getDimentions(fd int) (uint16, uint16, error) {
 func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 	ts := TuibState{}
 	ts.MsgCh = make(chan Msg, 1) // the initial onResize sends a msg
+	ts.frameMap = make(map[FrameKey]*Frame)
+	ts.lastFrameKey = -1
 	ts.genLayoutF = genLayout
 	ts.rootFrameLock = &sync.Mutex{}
 
@@ -187,7 +194,8 @@ func (ts *TuibState) onResize() error {
 	ts.rootFrameLock.Lock()
 
 	ts.MsgCh <- MSG_RESIZE{col, row}
-	ts.rootFrame = initFrame(0, 0, col, row)
+	ts.rootFrame = initFrame(0, 0, col, row, ts)
+	clear(ts.frameMap)
 	ts.genLayoutF(ts.rootFrame)
 	ts.RebuildLayout()
 
@@ -234,11 +242,11 @@ func (ts TuibState) Destroy() {
 	ts.restoreTerm()
 }
 
-func (ts TuibState) GetFrame() *Frame {
+func (ts TuibState) GetRootFrame() *Frame {
 	ts.rootFrameLock.Lock()
 	return ts.rootFrame
 }
-func (ts TuibState) FreeFrame() {
+func (ts TuibState) FreeRootFrame() {
 	ts.rootFrameLock.Unlock()
 }
 

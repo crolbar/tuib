@@ -14,26 +14,34 @@ var (
 	lastRender = time.Now()
 )
 
+const (
+	FrameT1 t.FrameKey = iota
+	FrameT2
+	FrameT3
+	FrameT4
+	FrameBIG
+	FrameTXT
+	FrameDBG
+)
+
 func view(ts t.Tuib) {
-	f := ts.GetFrame()
-	defer ts.FreeFrame()
+	f := ts.GetRootFrame()
+	defer ts.FreeRootFrame()
 
 	frameLac := time.Since(lastRender)
 
-	for i, f := range f.Children[0].Children {
-		f.Border()
-		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+	for i := FrameT1; i <= FrameTXT; i++ {
+		_f := f.GetFrame(i)
+		_f.Border()
+		_f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
-	for i, f := range f.Children[1].Children {
-		f.Border()
-		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
-	}
-	f.Children[1].Children[0].Border(t.ColorRed)
 
-	f.Children[1].Children[1].Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
+	f.GetFrame(FrameBIG).Border(t.ColorRed)
+
+	f.GetFrame(FrameTXT).Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
 		t.VCenter, t.HCenter)
 
-	f.Children[2].Text(fmt.Sprintf(
+	f.GetFrame(FrameDBG).Text(fmt.Sprintf(
 		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
 		frameLac.Microseconds(),
 		time.Second/frameLac,
@@ -81,22 +89,25 @@ func main() {
 				t.Vertical,
 				t.NewSplit(20, t.Percantage),
 				t.NewSplit(60, t.Percantage),
-				t.NewSplit(20, t.Percantage),
+				t.NewSplit(20, t.Percantage, FrameDBG),
 			)
 
 			fr[0].Split(
 				t.Horizontal,
-				t.NewSplit(20, t.Percantage),
-				t.NewSplit(30, t.Percantage),
-				t.NewSplit(30, t.Percantage),
-				t.NewSplit(20, t.Percantage),
+				t.NewSplit(20, t.Percantage, FrameT1),
+				t.NewSplit(30, t.Percantage, FrameT2),
+				t.NewSplit(30, t.Percantage, FrameT3),
+				t.NewSplit(20, t.Percantage, FrameT4),
 			)
 
 			fr[1].Split(
 				t.Horizontal,
-				t.NewSplit(70, t.Percantage),
-				t.NewSplit(30, t.Percantage),
+				t.NewSplit(70, t.Percantage, FrameBIG),
+				t.NewSplit(30, t.Percantage, FrameTXT),
 			)
+
+			fr[0].SetFrameKey(28)
+			fr[1].SetFrameKey(29)
 		},
 	)
 	if err != nil {

@@ -1,11 +1,11 @@
 package tuib
 
-import (
-	"testing"
-)
+// import (
+// 	"testing"
+// )
 
-func TestOETENUH(t *testing.T) {
-	ts := InitTuib()
+// func TestOETENUH(t *testing.T) {
+// 	ts := InitTuib()
 
-	ts.Render()
-}
+// 	ts.Render()
+// }

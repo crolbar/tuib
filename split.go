@@ -17,10 +17,18 @@ const (
 )
 
 type Split struct {
-	val     int
-	valType SplitValType
+	Val     int
+	ValType SplitValType
+	Id      FrameKey
 }
 
-func NewSplit(v int, t SplitValType) Split {
-	return Split{val: v, valType: t}
+func NewSplit(v int, t SplitValType, key ...FrameKey) Split {
+	var id FrameKey
+	if len(key) == 0 {
+		id = -1
+	} else {
+		id = key[0]
+	}
+
+	return Split{Val: v, ValType: t, Id: id}
 }
