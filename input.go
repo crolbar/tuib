@@ -295,68 +295,71 @@ func parseCSI(buf []byte) Msg {
 	return nil
 }
 
-func inputReader(r io.Reader, readCh chan []byte) {
+func (ts *TuibState) inputReader(r io.Reader, readCh chan []byte) {
 	for {
 		var buf [_InputReaderBufferSize]byte
 		n, err := r.Read(buf[:])
-		// TODO
 		if err != nil {
-			panic("read err" + err.Error())
+			ts.MsgCh <- MSG_ERR{err}
 		}
 		readCh <- buf[:n]
 	}
 }
 
-func inputParser(readCh chan []byte, msgCh chan Msg) {
-
+func (ts *TuibState) inputParser(readCh chan []byte) {
 	var (
 		esc = false
 	)
 	for {
-		buf := <-readCh
-
-		fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
-
-		// TODO: handle multiple esc sequences in one buf
-		esc = buf[0] == ansi.ESC && len(buf) > 1
-		if esc {
-			if k, ok := esc_keys_table[string(buf)]; ok {
-				msgCh <- k
-				continue
+		select {
+		case buf, ok := <-readCh:
+			if !ok {
+				return
 			}
 
-			switch buf[1] {
-			case 'O': // SS3
-			case 'P': // DCS
-			case '[': // CSI
-				ev := parseCSI(buf)
-				switch e := ev.(type) {
-				case *MSG_KEY:
-					msgCh <- *e
-				case *MSG_MOUSE:
-					msgCh <- *e
-				}
-			case ']': // OSC
-			case '_': // APC
-			case '^': // PM
-			case 'X': // SOS
+			fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
 
-			// alt + key
-			default:
-				if len(buf) == 2 {
-					msgCh <- MSG_KEY{Key: rune(buf[1]), Mod: ModAlt}
+			// TODO: handle multiple esc sequences in one buf
+			esc = buf[0] == ansi.ESC && len(buf) > 1
+			if esc {
+				if k, ok := esc_keys_table[string(buf)]; ok {
+					ts.MsgCh <- k
+					continue
 				}
-			}
-		} else {
-			for _, b := range buf {
-				r := rune(b)
-				switch {
-				// single byte printable ascii
-				case r >= in.Key_space && r <= in.Key_tilde:
-					fallthrough
-				// control chars
-				case (r >= in.Key_NUL && r <= in.Key_US) || r == in.Key_DEL:
-					msgCh <- MSG_KEY{Key: r}
+
+				switch buf[1] {
+				case 'O': // SS3
+				case 'P': // DCS
+				case '[': // CSI
+					ev := parseCSI(buf)
+					switch e := ev.(type) {
+					case *MSG_KEY:
+						ts.MsgCh <- *e
+					case *MSG_MOUSE:
+						ts.MsgCh <- *e
+					}
+				case ']': // OSC
+				case '_': // APC
+				case '^': // PM
+				case 'X': // SOS
+
+				// alt + key
+				default:
+					if len(buf) == 2 {
+						ts.MsgCh <- MSG_KEY{Key: rune(buf[1]), Mod: ModAlt}
+					}
+				}
+			} else {
+				for _, b := range buf {
+					r := rune(b)
+					switch {
+					// single byte printable ascii
+					case r >= in.Key_space && r <= in.Key_tilde:
+						fallthrough
+					// control chars
+					case (r >= in.Key_NUL && r <= in.Key_US) || r == in.Key_DEL:
+						ts.MsgCh <- MSG_KEY{Key: r}
+					}
 				}
 			}
 		}
@@ -375,8 +378,8 @@ func (ts *TuibState) initInput() error {
 		readCh = make(chan []byte)
 	)
 
-	go inputReader(ts.in, readCh)
-	go inputParser(readCh, ts.MsgCh)
+	go ts.inputReader(ts.in, readCh)
+	go ts.inputParser(readCh)
 
 	return nil
 }

@@ -1,6 +1,7 @@
 package tuib
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -16,6 +17,20 @@ import (
 var (
 	DefaultInput  = os.Stdin
 	DefaultOutput = os.Stdout
+
+	DefaultSignals    = []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGWINCH}
+	DefaultSigHandler = func(sigChan chan os.Signal, msgCh chan Msg) {
+		for {
+			switch <-sigChan {
+			case syscall.SIGWINCH:
+				fmt.Fprintf(Log, "resize\n")
+
+			case syscall.SIGTERM, syscall.SIGINT:
+				msgCh <- MSG_QUIT{}
+				return
+			}
+		}
+	}
 )
 
 var Log, _ = os.Create("log.txt")
@@ -32,6 +47,7 @@ const (
 type Msg any
 
 type (
+	MSG_ERR    struct{ err error }
 	MSG_QUIT   struct{}
 	MSG_REDRAW struct{}
 	MSG_KEY    struct {
@@ -64,6 +80,18 @@ type winsize struct {
 	ws_ypixel uint16
 }
 
+func getDimentions(fd int) (uint16, uint16, error) {
+	ws := winsize{}
+	_, _, err := syscall.Syscall(syscall.SYS_IOCTL,
+		uintptr(fd),
+		uintptr(syscall.TIOCGWINSZ),
+		uintptr(unsafe.Pointer(&ws)))
+	if err != 0 {
+		return 0, 0, err
+	}
+	return ws.ws_col, ws.ws_row, nil
+}
+
 func InitTuib() (*TuibState, error) {
 	ts := &TuibState{}
 	ts.MsgCh = make(chan Msg)
@@ -73,33 +101,21 @@ func InitTuib() (*TuibState, error) {
 	ts.in = DefaultInput
 	ts.inFd = DefaultInput.Fd()
 
-	ws := winsize{}
-	{
-		_, _, err := syscall.Syscall(syscall.SYS_IOCTL,
-			ts.outFd,
-			uintptr(syscall.TIOCGWINSZ),
-			uintptr(unsafe.Pointer(&ws)))
-
-		if err != 0 {
-			return nil, err
-		}
+	col, row, err := getDimentions(int(ts.outFd))
+	if err != nil {
+		return nil, err
 	}
-
-	ts.fb = initFrame(0, 0, ws.ws_col, ws.ws_row)
+	ts.fb = initFrame(0, 0, col, row)
 
 	ts.out.Write(ansi.CURSOR_HIDE)
 	ts.out.Write(ansi.ALT_SCREEN_SET)
 	ts.out.Write(ansi.ERASE_DISPLAY)
 
-	// TODO expose this
 	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		<-sigChan
-		ts.MsgCh <- MSG_QUIT{}
-	}()
+	signal.Notify(sigChan, DefaultSignals...)
+	go DefaultSigHandler(sigChan, ts.MsgCh)
 
-	err := ts.initInput()
+	err = ts.initInput()
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +229,6 @@ func (ts TuibState) Render() {
 
 	ts.out.Write(b)
 
-	// fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d (%q)\n",
-	// 	len(frameList), frameList, len(b), b)
+	// fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d\n", len(frameList), frameList, len(b))
 	Dump.WriteAt(append(ansi.ERASE_DISPLAY, b...), 0)
 }
