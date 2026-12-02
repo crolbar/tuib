@@ -81,6 +81,10 @@ func (f Frame) String() string {
 // TODO: support for special chars like \n, \r, \t, etc..
 // TODO: optional color, align, padding
 func (f *Frame) Text(txt string, aligns ...Alignment) error {
+	if f.Height == 0 || f.Width == 0 {
+		return nil
+	}
+
 	var (
 		Halign Alignment = -1
 		Valign Alignment = -1
@@ -126,7 +130,8 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 
 	if numLines >= f.Height {
 		// TODO: viewport
-		panic("text has more lines than frames has to offer")
+		// panic("text has more lines than frames has to offer")
+		return nil
 	}
 
 	{
@@ -183,6 +188,11 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 
 		if x >= f.Width {
 			y += 1
+
+			// TODO: viewport
+			if y >= f.Height {
+				return nil
+			}
 			x = 0
 
 			// if we are at the last line
@@ -196,6 +206,9 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 }
 
 func (f *Frame) Border(color ...Color) {
+	if f.Height == 0 || f.Width == 0 {
+		return
+	}
 	var (
 		fg       = ColorTransparent
 		bg       = ColorTransparent
