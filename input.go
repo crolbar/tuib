@@ -319,7 +319,10 @@ func (ts *TuibState) inputParser(readCh chan []byte) {
 		esc = false
 	)
 	for buf := range readCh {
-		fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
+		if ts.doDBG {
+			ts.dbgData.RBuf = buf
+			ts.MsgCh <- MSG_DBG{}
+		}
 
 		// TODO: handle multiple esc sequences in one buf
 		esc = buf[0] == ansi.ESC && len(buf) > 1

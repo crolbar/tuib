@@ -1,4 +1,5 @@
-main
 *.txt
 tmp
 TODO*
+*log*
+*.bin

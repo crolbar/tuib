@@ -33,10 +33,6 @@ var (
 	}
 )
 
-// TODO: TMP
-var Log, _ = os.Create("log.txt")
-var Dump, _ = os.Create("dump.txt")
-
 type Tuib interface {
 	GetMsgCh() chan Msg
 	// recives a msg from the msgCh
@@ -59,6 +55,10 @@ type Tuib interface {
 	// call when exiting the tui to stop alt screen & raw mode
 	Destroy()
 
+	// start tracking debug data, fetch it with `GetDebugData()`
+	TrackDebugData()
+	GetDebugData() *DebugData
+
 	// returns the root frame
 	GetRootFrame() *Frame
 	// call after you are done with the root frame you got from `GetFrame()`
@@ -68,6 +68,8 @@ type Tuib interface {
 	// get a frame from the frameMap using an id given to the split,
 	// or set from the above method
 	GetFrame(k FrameKey) *Frame
+	// same as GetFrame() but could return nil if resize event hit
+	GetFrameNoLock(k FrameKey) *Frame
 	// set a key `k` for the frame `f`, to be used in GetFrame()
 	SetFrameKey(k FrameKey, f *Frame)
 
@@ -94,6 +96,13 @@ type Tuib interface {
 	Render()
 }
 
+type DebugData struct {
+	RBuf []byte // input read buffer
+	WBuf []byte // output write buffer (what we Render() on screen)
+
+	FrameTree []*Frame
+}
+
 type TuibState struct {
 	MsgCh     chan Msg
 	rootFrame *Frame
@@ -115,6 +124,9 @@ type TuibState struct {
 	In            io.Reader
 	InFd          uintptr
 	initTermState *unix.Termios
+
+	doDBG   bool
+	dbgData *DebugData
 }
 
 type FrameKey int
@@ -125,6 +137,7 @@ type (
 	MSG_ERR    struct{ err error }
 	MSG_QUIT   struct{}
 	MSG_REDRAW struct{}
+	MSG_DBG    struct{} // dbgData was updated
 	MSG_RESIZE struct {
 		Col uint16
 		Row uint16
@@ -168,6 +181,9 @@ func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 	ts.frameLock = &sync.Mutex{}
 	ts.frameRenderLocked = false
 	ts.frameRenderLockIgnore = false
+
+	ts.doDBG = false
+	ts.dbgData = &DebugData{}
 
 	ts.Out = DefaultOutput
 	ts.OutFd = DefaultOutput.Fd()
@@ -232,6 +248,13 @@ func (ts TuibState) SetGenLayoutF(f func(rootFrame *Frame, data ...any), data ..
 	}
 }
 
+func (ts TuibState) GetDebugData() *DebugData {
+	return ts.dbgData
+}
+func (ts *TuibState) TrackDebugData() {
+	ts.doDBG = true
+}
+
 func (ts TuibState) SetMouseTrackingNormal() {
 	ts.Out.Write(ansi.MOUSE_NORMAL_SET)
 }
@@ -257,8 +280,9 @@ func (ts TuibState) Destroy() {
 	ts.restoreTerm()
 }
 
-func (ts *TuibState) renderLockFrames() {
-	if ts.frameRenderLockIgnore {
+// TODO: remove this dontIgnore shit
+func (ts *TuibState) renderLockFrames(dontIgnore ...bool) {
+	if ts.frameRenderLockIgnore && len(dontIgnore) == 0 {
 		return
 	}
 
@@ -285,7 +309,12 @@ func (ts *TuibState) FreeRootFrameNoRender() {
 	ts.renderUnlockFrames()
 }
 
-func (ts TuibState) GetFrame(k FrameKey) *Frame {
+func (ts *TuibState) GetFrame(k FrameKey) *Frame {
+	ts.renderLockFrames(true)
+	return ts.frameMap[k]
+}
+
+func (ts TuibState) GetFrameNoLock(k FrameKey) *Frame {
 	return ts.frameMap[k]
 }
 
@@ -375,9 +404,10 @@ func (ts *TuibState) Render() {
 		}
 	}
 
-	// TODO: tmp
-	// fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d\n", len(frameList), frameList, len(b))
-	Dump.WriteAt(append(ansi.ERASE_DISPLAY, b...), 0)
+	if ts.doDBG {
+		ts.dbgData.WBuf = b
+		ts.dbgData.FrameTree = ts.frameLayout
+	}
 
 	ts.renderUnlockFrames()
 	ts.Out.Write(b)

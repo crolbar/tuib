@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"time"
 	t "tuib"
+	"tuib/ansi"
 	"tuib/in"
 )
 
@@ -24,15 +26,16 @@ const (
 	FrameDBG
 )
 
-func view(ts t.Tuib) {
-	f := ts.GetRootFrame()
+var Log, _ = os.Create("log.txt")
+var Dump, _ = os.Create("dump.txt")
 
+func view(ts t.Tuib) {
 	frameLac := time.Since(lastRender)
 
 	for i := FrameT1; i <= FrameTXT; i++ {
-		_f := ts.GetFrame(i)
-		_f.Border()
-		_f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+		f := ts.GetFrame(i)
+		f.Border()
+		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
 
 	ts.GetFrame(FrameBIG).Border(t.ColorRed)
@@ -40,19 +43,23 @@ func view(ts t.Tuib) {
 	ts.GetFrame(FrameTXT).Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
 		t.VCenter, t.HCenter)
 
+	root := ts.GetRootFrame()
+	dbg := ts.GetDebugData()
 	ts.GetFrame(FrameDBG).Text(fmt.Sprintf(
-		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
+		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, bytes writen: %d, tree: [%q]",
 		frameLac.Microseconds(),
 		time.Second/frameLac,
 		renderTime.Microseconds(),
-		f.Width, f.Height,
-		f.Children,
-		f.Children[1],
+		root.Width, root.Height,
+		len(dbg.WBuf),
+		dbg.FrameTree[:],
 	))
 
 	n = time.Now()
 
 	ts.Render()
+
+	Dump.WriteAt(append(ansi.ERASE_DISPLAY, dbg.WBuf...), 0)
 
 	renderTime = time.Since(n)
 	lastRender = time.Now()
@@ -63,16 +70,24 @@ func update(ts t.Tuib) {
 	case t.MSG_QUIT:
 		quit = true
 	case t.MSG_KEY:
-		fmt.Fprintf(t.Log, "key: %s\n", v.String())
+		fmt.Fprintf(Log, "key: %s\n", v.String())
 
 		switch v.Key {
 		case 'q', in.Key_ETX:
 			quit = true
 		}
 	case t.MSG_MOUSE:
-		fmt.Fprintf(t.Log, "mouse: %s\n", v.String())
+		fmt.Fprintf(Log, "mouse: %s\n", v.String())
 	case t.MSG_RESIZE:
-		fmt.Fprintf(t.Log, "resize: %d, %d\n", v.Col, v.Row)
+		fmt.Fprintf(Log, "resize: %d, %d\n", v.Col, v.Row)
+
+	case t.MSG_DBG:
+		dbg := ts.GetDebugData()
+
+		if len(dbg.RBuf) > 0 {
+			fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(dbg.RBuf), dbg.RBuf, len(dbg.RBuf))
+			clear(dbg.RBuf)
+		}
 
 	case t.MSG_REDRAW:
 		time.AfterFunc(time.Millisecond*8*8, func() {
@@ -113,6 +128,7 @@ func main() {
 		panic(err)
 	}
 
+	ts.TrackDebugData()
 	ts.SetMouseTrackingNormal()
 	go ts.SendMsg(t.MSG_REDRAW{})
 
