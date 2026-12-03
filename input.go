@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"tuib/ansi"
@@ -289,7 +290,13 @@ func parseCSI(buf []byte) Msg {
 	case 'Q':
 		key.Key = in.Key_F2
 	case 'R':
-		key.Key = in.Key_F3
+		if len(args) == 2 {
+			c, _ := strconv.Atoi(args[0])
+			r, _ := strconv.Atoi(args[1])
+			return &MSG_CPR{Col: uint16(c), Row: uint16(r)}
+		} else if args[0] == "O" {
+			key.Key = in.Key_F3
+		}
 	case 'S':
 		key.Key = in.Key_F4
 
@@ -339,6 +346,8 @@ func (ts *TuibState) inputParser(readCh chan []byte) {
 				ev := parseCSI(buf)
 				switch e := ev.(type) {
 				case *MSG_KEY:
+					ts.MsgCh <- *e
+				case *MSG_CPR:
 					ts.MsgCh <- *e
 				case *MSG_MOUSE:
 					ts.MsgCh <- *e

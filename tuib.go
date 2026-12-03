@@ -146,6 +146,10 @@ type (
 		Key rune
 		Mod Mod // bitmask of `Mod`
 	}
+	MSG_CPR struct { // cursor position report
+		Col uint16
+		Row uint16
+	}
 	MSG_MOUSE struct {
 		X, Y uint16
 		Key  in.MouseKey

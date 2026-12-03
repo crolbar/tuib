@@ -3,15 +3,18 @@ package main
 import (
 	"fmt"
 	"os"
+
+	// "strings"
 	"time"
 	t "tuib"
 	"tuib/ansi"
+	"tuib/demos/bench"
 	"tuib/in"
 )
 
 var (
-	n          time.Time
 	quit       = false
+	shouldWait = false
 	renderTime = time.Second
 	lastRender = time.Now()
 )
@@ -31,6 +34,10 @@ var Dump, _ = os.Create("dump.txt")
 
 func view(ts t.Tuib) {
 	frameLac := time.Since(lastRender)
+	if frameLac.Milliseconds() < 8 {
+		return
+	}
+	bench.Start()
 
 	for i := FrameT1; i <= FrameTXT; i++ {
 		f := ts.GetFrame(i)
@@ -55,13 +62,11 @@ func view(ts t.Tuib) {
 		dbg.FrameTree[:],
 	))
 
-	n = time.Now()
-
 	ts.Render()
 
+	t.DefaultOutput.Write([]byte{'\x1b', '[', '6', 'n'})
+	shouldWait = true
 	Dump.WriteAt(append(ansi.ERASE_DISPLAY, dbg.WBuf...), 0)
-
-	renderTime = time.Since(n)
 	lastRender = time.Now()
 }
 
@@ -80,11 +85,13 @@ func update(ts t.Tuib) {
 		fmt.Fprintf(Log, "mouse: %s\n", v.String())
 	case t.MSG_RESIZE:
 		fmt.Fprintf(Log, "resize: %d, %d\n", v.Col, v.Row)
-
+	case t.MSG_CPR:
+		renderTime = bench.End()
+		shouldWait = false
 	case t.MSG_DBG:
 		dbg := ts.GetDebugData()
 
-		if len(dbg.RBuf) > 0 {
+		if len(dbg.RBuf) > 0 && dbg.RBuf[len(dbg.RBuf)-1] != 'R' {
 			fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(dbg.RBuf), dbg.RBuf, len(dbg.RBuf))
 			clear(dbg.RBuf)
 		}
@@ -132,7 +139,7 @@ func main() {
 	ts.SetMouseTrackingNormal()
 	go ts.SendMsg(t.MSG_REDRAW{})
 
-	for !quit {
+	for !quit || shouldWait {
 		view(ts)
 		update(ts)
 	}
