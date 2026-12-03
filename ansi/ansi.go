@@ -7,6 +7,7 @@ const ()
 var (
 	ESC                byte = '\x1b'
 	CSI                     = []byte{'\x1b', '['}
+	CPR                     = append(CSI, []byte("6n")...)
 	SGR_RESET               = append(CSI, []byte("m")...)
 	CURSOR_HIDE             = append(CSI, []byte("?25l")...)
 	CURSOR_SHOW             = append(CSI, []byte("?25h")...)

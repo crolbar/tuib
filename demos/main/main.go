@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 
-	// "strings"
 	"time"
 	t "tuib"
 	"tuib/ansi"
@@ -12,10 +11,13 @@ import (
 	"tuib/in"
 )
 
+var _ = ansi.ALT_SCREEN_RESET
+
 var (
 	quit       = false
 	shouldWait = false
-	renderTime = time.Second
+	renderTime = bench.Bench{}
+	writeTime  = bench.Bench{}
 	lastRender = time.Now()
 )
 
@@ -37,37 +39,50 @@ func view(ts t.Tuib) {
 	if frameLac.Milliseconds() < 8 {
 		return
 	}
-	bench.Start()
 
-	for i := FrameT1; i <= FrameTXT; i++ {
-		f := ts.GetFrame(i)
-		f.Border()
-		f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+	renderTime.Start()
+
+	// writing to the frames
+	{
+		for i := FrameT1; i <= FrameTXT; i++ {
+			f := ts.GetFrame(i)
+			f.Border()
+			f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+		}
+
+		ts.GetFrame(FrameBIG).Border(t.ColorRed)
+
+		ts.GetFrame(FrameTXT).Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
+			t.VCenter, t.HCenter)
+
+		root := ts.GetRootFrame()
+		dbg := ts.GetDebugData()
+		// 50 being the median, 99 being near the biggest lac we have seen
+		render50, render99 := renderTime.GetLac()
+		write50, write99 := writeTime.GetLac()
+		ts.GetFrame(FrameDBG).Text(fmt.Sprintf(
+			"lac: %dus (%d fps), rt: %dus(%dus) wt: %dus(%dus), cols: %d, rows: %d, bytes writen: %d, tree: [%q]",
+			frameLac.Microseconds(), time.Second/frameLac,
+			render50.Microseconds(), render99.Microseconds(),
+			write50.Microseconds(), write99.Microseconds(),
+			root.Width, root.Height,
+			len(dbg.WBuf),
+			dbg.FrameTree[:],
+		))
 	}
 
-	ts.GetFrame(FrameBIG).Border(t.ColorRed)
-
-	ts.GetFrame(FrameTXT).Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
-		t.VCenter, t.HCenter)
-
-	root := ts.GetRootFrame()
-	dbg := ts.GetDebugData()
-	ts.GetFrame(FrameDBG).Text(fmt.Sprintf(
-		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, bytes writen: %d, tree: [%q]",
-		frameLac.Microseconds(),
-		time.Second/frameLac,
-		renderTime.Microseconds(),
-		root.Width, root.Height,
-		len(dbg.WBuf),
-		dbg.FrameTree[:],
-	))
+	writeTime.Start()
 
 	ts.Render()
 
-	t.DefaultOutput.Write([]byte{'\x1b', '[', '6', 'n'})
-	shouldWait = true
-	Dump.WriteAt(append(ansi.ERASE_DISPLAY, dbg.WBuf...), 0)
+	writeTime.End()
 	lastRender = time.Now()
+
+	// using cpr for the render time
+	t.DefaultOutput.Write(ansi.CPR)
+	shouldWait = true
+
+	// Dump.WriteAt(append(ansi.ERASE_DISPLAY, dbg.WBuf...), 0)
 }
 
 func update(ts t.Tuib) {
@@ -86,7 +101,7 @@ func update(ts t.Tuib) {
 	case t.MSG_RESIZE:
 		fmt.Fprintf(Log, "resize: %d, %d\n", v.Col, v.Row)
 	case t.MSG_CPR:
-		renderTime = bench.End()
+		renderTime.End()
 		shouldWait = false
 	case t.MSG_DBG:
 		dbg := ts.GetDebugData()
@@ -97,7 +112,7 @@ func update(ts t.Tuib) {
 		}
 
 	case t.MSG_REDRAW:
-		time.AfterFunc(time.Millisecond*8*8, func() {
+		time.AfterFunc(time.Second/30, func() {
 			ts.SendMsg(t.MSG_REDRAW{})
 		})
 	}
