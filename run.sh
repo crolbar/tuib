@@ -8,6 +8,7 @@ fi
 echo "Running Demo $1"
 
 out="demo-$1.bin"
-go build -o "$out" "./demos/$1/main.go"
+dir="./demos/$1"
+go build -C "$dir" -o "$out" "demo-$1"
 
-./"$out" 2> errlog
+./"$dir/$out" 2> errlog

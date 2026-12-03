@@ -6,8 +6,8 @@ import (
 	"os/signal"
 	"sync"
 	"syscall"
-	"tuib/ansi"
-	"tuib/in"
+	"github.com/crolbar/tuib/ansi"
+	"github.com/crolbar/tuib/in"
 	"unicode/utf8"
 	"unsafe"
 

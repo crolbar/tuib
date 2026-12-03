@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"tuib/ansi"
-	"tuib/in"
+	"github.com/crolbar/tuib/ansi"
+	"github.com/crolbar/tuib/in"
 
 	"golang.org/x/sys/unix"
 )

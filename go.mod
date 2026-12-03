@@ -1,4 +1,4 @@
-module tuib
+module github.com/crolbar/tuib
 
 go 1.26.3
 

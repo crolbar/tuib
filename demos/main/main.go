@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"os"
 
+	t "github.com/crolbar/tuib"
+	"github.com/crolbar/tuib/ansi"
+	"github.com/crolbar/tuib/demos/bench"
+	"github.com/crolbar/tuib/in"
 	"time"
-	t "tuib"
-	"tuib/ansi"
-	"tuib/demos/bench"
-	"tuib/in"
 )
 
 var _ = ansi.ALT_SCREEN_RESET
