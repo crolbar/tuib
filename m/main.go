@@ -26,22 +26,21 @@ const (
 
 func view(ts t.Tuib) {
 	f := ts.GetRootFrame()
-	defer ts.FreeRootFrame()
 
 	frameLac := time.Since(lastRender)
 
 	for i := FrameT1; i <= FrameTXT; i++ {
-		_f := f.GetFrame(i)
+		_f := ts.GetFrame(i)
 		_f.Border()
 		_f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
 	}
 
-	f.GetFrame(FrameBIG).Border(t.ColorRed)
+	ts.GetFrame(FrameBIG).Border(t.ColorRed)
 
-	f.GetFrame(FrameTXT).Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
+	ts.GetFrame(FrameTXT).Text("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments.",
 		t.VCenter, t.HCenter)
 
-	f.GetFrame(FrameDBG).Text(fmt.Sprintf(
+	ts.GetFrame(FrameDBG).Text(fmt.Sprintf(
 		"frame lac: %dus (%d fps), render time: %dus, cols: %d, rows: %d, dbg: %q %q",
 		frameLac.Microseconds(),
 		time.Second/frameLac,

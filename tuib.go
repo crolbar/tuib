@@ -62,7 +62,14 @@ type Tuib interface {
 	// returns the root frame
 	GetRootFrame() *Frame
 	// call after you are done with the root frame you got from `GetFrame()`
-	FreeRootFrame()
+	// ONLY call this when not calling Render afterwards, as Render also frees
+	FreeRootFrameNoRender()
+
+	// get a frame from the frameMap using an id given to the split,
+	// or set from the above method
+	GetFrame(k FrameKey) *Frame
+	// set a key `k` for the frame `f`, to be used in GetFrame()
+	SetFrameKey(k FrameKey, f *Frame)
 
 	/*
 		Sets a function that would run on terminal resize (`SIGWINCH`).
@@ -88,9 +95,12 @@ type Tuib interface {
 }
 
 type TuibState struct {
-	MsgCh         chan Msg
-	rootFrame     *Frame
-	rootFrameLock *sync.Mutex
+	MsgCh     chan Msg
+	rootFrame *Frame
+
+	frameLock             *sync.Mutex
+	frameRenderLocked     bool // lock is locked for rendering
+	frameRenderLockIgnore bool // ignore the render locking at all
 
 	genLayoutF     func(rootFrame *Frame, data ...any)
 	genLayoutFData any
@@ -129,6 +139,7 @@ type (
 		Mod  Mod
 	}
 )
+
 type winsize struct {
 	ws_row    uint16
 	ws_col    uint16
@@ -149,12 +160,14 @@ func getDimentions(fd int) (uint16, uint16, error) {
 }
 
 func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
-	ts := TuibState{}
+	ts := &TuibState{}
 	ts.MsgCh = make(chan Msg, 1) // the initial onResize sends a msg
 	ts.frameMap = make(map[FrameKey]*Frame)
 	ts.lastFrameKey = -1
 	ts.genLayoutF = genLayout
-	ts.rootFrameLock = &sync.Mutex{}
+	ts.frameLock = &sync.Mutex{}
+	ts.frameRenderLocked = false
+	ts.frameRenderLockIgnore = false
 
 	ts.Out = DefaultOutput
 	ts.OutFd = DefaultOutput.Fd()
@@ -172,14 +185,14 @@ func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, DefaultSignals...)
-	go DefaultSigHandler(sigChan, &ts)
+	go DefaultSigHandler(sigChan, ts)
 
 	err = ts.initInput()
 	if err != nil {
 		return nil, err
 	}
 
-	return &ts, nil
+	return ts, nil
 }
 
 func (ts *TuibState) onResize() error {
@@ -191,7 +204,8 @@ func (ts *TuibState) onResize() error {
 		return nil
 	}
 
-	ts.rootFrameLock.Lock()
+	ts.frameLock.Lock()
+	ts.frameRenderLockIgnore = true
 
 	ts.MsgCh <- MSG_RESIZE{col, row}
 	ts.rootFrame = initFrame(0, 0, col, row, ts)
@@ -199,7 +213,8 @@ func (ts *TuibState) onResize() error {
 	ts.genLayoutF(ts.rootFrame)
 	ts.RebuildLayout()
 
-	ts.rootFrameLock.Unlock()
+	ts.frameRenderLockIgnore = false
+	ts.frameLock.Unlock()
 
 	ts.Out.Write(ansi.ERASE_DISPLAY)
 	return nil
@@ -242,12 +257,40 @@ func (ts TuibState) Destroy() {
 	ts.restoreTerm()
 }
 
-func (ts TuibState) GetRootFrame() *Frame {
-	ts.rootFrameLock.Lock()
+func (ts *TuibState) renderLockFrames() {
+	if ts.frameRenderLockIgnore {
+		return
+	}
+
+	if ts.frameRenderLocked {
+		return
+	}
+
+	ts.frameLock.Lock()
+	ts.frameRenderLocked = true
+}
+func (ts *TuibState) renderUnlockFrames() {
+	if ts.frameRenderLockIgnore {
+		return
+	}
+	ts.frameLock.Unlock()
+	ts.frameRenderLocked = false
+}
+
+func (ts *TuibState) GetRootFrame() *Frame {
+	ts.renderLockFrames()
 	return ts.rootFrame
 }
-func (ts TuibState) FreeRootFrame() {
-	ts.rootFrameLock.Unlock()
+func (ts *TuibState) FreeRootFrameNoRender() {
+	ts.renderUnlockFrames()
+}
+
+func (ts TuibState) GetFrame(k FrameKey) *Frame {
+	return ts.frameMap[k]
+}
+
+func (ts *TuibState) SetFrameKey(k FrameKey, f *Frame) {
+	ts.frameMap[k] = f
 }
 
 func (ts TuibState) GetMsgCh() chan Msg {
@@ -282,7 +325,7 @@ optimizations:
   - vertical border colors
   - remove []byte conversions all over here
 */
-func (ts TuibState) Render() {
+func (ts *TuibState) Render() {
 	var b []byte = make([]byte, 0)
 
 	for _, frame := range ts.frameLayout {
@@ -336,5 +379,6 @@ func (ts TuibState) Render() {
 	// fmt.Fprintf(Log, "\nframes: %d (%q)\nbytes: %d\n", len(frameList), frameList, len(b))
 	Dump.WriteAt(append(ansi.ERASE_DISPLAY, b...), 0)
 
+	ts.renderUnlockFrames()
 	ts.Out.Write(b)
 }

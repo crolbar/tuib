@@ -318,56 +318,49 @@ func (ts *TuibState) inputParser(readCh chan []byte) {
 	var (
 		esc = false
 	)
-	for {
-		select {
-		case buf, ok := <-readCh:
-			if !ok {
-				return
+	for buf := range readCh {
+		fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
+
+		// TODO: handle multiple esc sequences in one buf
+		esc = buf[0] == ansi.ESC && len(buf) > 1
+		if esc {
+			if k, ok := esc_keys_table[string(buf)]; ok {
+				ts.MsgCh <- k
+				continue
 			}
 
-			fmt.Fprintf(Log, "\nred: %q %v(%d)\n", string(buf), buf, len(buf))
-
-			// TODO: handle multiple esc sequences in one buf
-			esc = buf[0] == ansi.ESC && len(buf) > 1
-			if esc {
-				if k, ok := esc_keys_table[string(buf)]; ok {
-					ts.MsgCh <- k
-					continue
+			switch buf[1] {
+			case 'O': // SS3
+			case 'P': // DCS
+			case '[': // CSI
+				ev := parseCSI(buf)
+				switch e := ev.(type) {
+				case *MSG_KEY:
+					ts.MsgCh <- *e
+				case *MSG_MOUSE:
+					ts.MsgCh <- *e
 				}
+			case ']': // OSC
+			case '_': // APC
+			case '^': // PM
+			case 'X': // SOS
 
-				switch buf[1] {
-				case 'O': // SS3
-				case 'P': // DCS
-				case '[': // CSI
-					ev := parseCSI(buf)
-					switch e := ev.(type) {
-					case *MSG_KEY:
-						ts.MsgCh <- *e
-					case *MSG_MOUSE:
-						ts.MsgCh <- *e
-					}
-				case ']': // OSC
-				case '_': // APC
-				case '^': // PM
-				case 'X': // SOS
-
-				// alt + key
-				default:
-					if len(buf) == 2 {
-						ts.MsgCh <- MSG_KEY{Key: rune(buf[1]), Mod: ModAlt}
-					}
+			// alt + key
+			default:
+				if len(buf) == 2 {
+					ts.MsgCh <- MSG_KEY{Key: rune(buf[1]), Mod: ModAlt}
 				}
-			} else {
-				for _, b := range buf {
-					r := rune(b)
-					switch {
-					// single byte printable ascii
-					case r >= in.Key_space && r <= in.Key_tilde:
-						fallthrough
-					// control chars
-					case (r >= in.Key_NUL && r <= in.Key_US) || r == in.Key_DEL:
-						ts.MsgCh <- MSG_KEY{Key: r}
-					}
+			}
+		} else {
+			for _, b := range buf {
+				r := rune(b)
+				switch {
+				// visible chars
+				case r >= in.Key_space && r <= in.Key_tilde:
+					fallthrough
+				// control chars
+				case (r >= in.Key_NUL && r <= in.Key_US) || r == in.Key_DEL:
+					ts.MsgCh <- MSG_KEY{Key: r}
 				}
 			}
 		}

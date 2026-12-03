@@ -81,13 +81,6 @@ func (f Frame) String() string {
 		f.Height)
 }
 
-// get a frame from the frameMap using an id given to the split,
-// or set from the above method
-func (f Frame) GetFrame(k FrameKey) *Frame {
-	return f.ts.frameMap[k]
-}
-
-// set a key `k` for the frame `f`, to be used in GetFrame()
 func (f *Frame) SetFrameKey(k FrameKey) {
 	f.ts.frameMap[k] = f
 }
@@ -95,6 +88,8 @@ func (f *Frame) SetFrameKey(k FrameKey) {
 // TODO: support for special chars like \n, \r, \t, etc..
 // TODO: optional color, align, padding
 func (f *Frame) Text(txt string, aligns ...Alignment) error {
+	f.ts.renderLockFrames()
+
 	if f.Height == 0 || f.Width == 0 {
 		return nil
 	}
@@ -220,6 +215,8 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 }
 
 func (f *Frame) Border(color ...Color) {
+	f.ts.renderLockFrames()
+
 	if f.Height == 0 || f.Width == 0 {
 		return
 	}
@@ -255,6 +252,8 @@ func (f *Frame) Border(color ...Color) {
 }
 
 func (f *Frame) Clear() {
+	f.ts.renderLockFrames()
+
 	// TODO better memory here?
 	f.contents = make([]Line, f.Height)
 	var emptyLine Line = slices.Repeat([]Cell{{}}, int(f.Width))
@@ -264,6 +263,8 @@ func (f *Frame) Clear() {
 }
 
 func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
+	f.ts.renderLockFrames()
+
 	var (
 		frames    = make([]*Frame, 0)
 		splitsLen = len(splits)
