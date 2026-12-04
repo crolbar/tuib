@@ -35,6 +35,8 @@ func NewLine(txt string) Line {
 	line := make(Line, len(runes))
 	for i, ch := range runes {
 		line[i].Ch = ch
+		line[i].Fg = DefaultTextFgColor
+		line[i].Bg = DefaultTextBgColor
 	}
 	return line
 }

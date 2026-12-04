@@ -104,12 +104,12 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 						return lineLen
 					}
 					if line[p].Ch == ' ' {
-						return p
+						return p+1
 					}
 
 					for i := p; i > max; i-- {
 						if line[i].Ch == ' ' {
-							return i
+							return i+1
 						}
 					}
 					return p
