@@ -44,8 +44,14 @@ func main() {
 				conts[f1.Height/2][i].Ch = '#'
 			}
 
-			f2.Text("frame two", t.HCenter, t.VCenter)
 			f2.Border(t.ColorGreen)
+			f2.Text(
+				[]t.Line{
+					t.NewLine("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments."),
+					t.NewLine("This is the new Line."),
+					t.NewLine("It should be centered in the middle of the tui split pane."),
+				}, t.HCenter, t.VCenter)
+
 
 			ts.Render()
 		}

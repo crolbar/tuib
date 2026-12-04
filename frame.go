@@ -11,6 +11,7 @@ var (
 	DefaultTextHalign  = Left
 	DefaultTextFgColor = ColorTransparent
 	DefaultTextBgColor = ColorTransparent
+	DefaultTextWrap    = true
 
 	DefaultBorderVert rune = '│'
 	DefaultBorderHori rune = '─'
@@ -68,9 +69,12 @@ func (f *Frame) GetContents() []Line {
 
 // NOTE: support for special chars like \n, \r, \t, etc.. ?
 // TODO: optional align + padding
-// TODO: wrap
 func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) error {
 	f.ts.renderLockFrames()
+
+	if f.Height == 0 || f.Width == 0 {
+		return nil
+	}
 
 	var lines []Line
 	switch txt := any(text).(type) {
@@ -84,8 +88,51 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 		panic("unreach")
 	}
 
-	if f.Height == 0 || f.Width == 0 {
-		return nil
+	// wrap long lines
+	if DefaultTextWrap {
+		var newIdx = -1
+		for _, line := range slices.Clone(lines) {
+			newIdx += 1
+			lineLen := uint16(len(line))
+			if lineLen <= f.Width {
+				continue
+			}
+
+			var (
+				getLastWitespaceAt = func(p uint16, max uint16) uint16 {
+					if p >= lineLen {
+						return lineLen
+					}
+					if line[p].Ch == ' ' {
+						return p
+					}
+
+					for i := p; i > max; i-- {
+						if line[i].Ch == ' ' {
+							return i
+						}
+					}
+					return p
+				}
+				cutIdx         = getLastWitespaceAt(f.Width, 0)
+				fromIdx uint16 = 0
+
+				linesToInsert = make([]Line, 0)
+				insertedLines = 0
+			)
+
+			for {
+				linesToInsert = append(linesToInsert, line[fromIdx:cutIdx])
+				if cutIdx >= lineLen {
+					break
+				}
+				fromIdx = cutIdx
+				cutIdx = getLastWitespaceAt(cutIdx+f.Width, fromIdx)
+			}
+
+			lines = append(lines[:newIdx], append(linesToInsert, lines[newIdx+1:]...)...)
+			newIdx += int(insertedLines) - 1
+		}
 	}
 
 	var (
@@ -145,12 +192,15 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 	}
 
 	var (
-		x uint16 = 0
-		y        = sy
-		i uint16 = 0
+		y = sy
 	)
 
 	for _, line := range lines {
+		var (
+			x uint16 = 0
+			i uint16 = 0
+		)
+
 		lineLen := uint16(len(line))
 
 		if lineLen > f.Width {
@@ -163,7 +213,13 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 				x = f.Width - lineLen
 			case HCenter:
 				cx := (f.Width - 1) / 2
-				x = cx - (lineLen / 2)
+				halfLineLen := (lineLen) / 2
+
+				if halfLineLen < cx {
+					x = cx - halfLineLen
+				} else {
+					x = 0
+				}
 			default:
 				panic("unreachable")
 			}
@@ -177,6 +233,8 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 				break
 			}
 		}
+
+		y += 1
 	}
 
 	return nil

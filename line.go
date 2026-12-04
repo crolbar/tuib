@@ -1,5 +1,7 @@
 package tuib
 
+import "strings"
+
 type Color struct {
 	R, G, B, A uint8
 }
@@ -30,4 +32,28 @@ func NewLine(txt string) Line {
 		line[i].Ch = ch
 	}
 	return line
+}
+
+// accepting `Line` or `string`
+func NewLines(lines ...any) []Line {
+	var newLines []Line
+	for _, l := range lines {
+		switch v := any(l).(type) {
+		case string:
+			newLines = append(newLines, NewLine(v))
+		case Line:
+			newLines = append(newLines, v)
+		}
+	}
+	return newLines
+}
+
+func (l Line) String() string {
+	var s strings.Builder
+	s.WriteRune('[')
+	for _, ch := range l {
+		s.WriteRune(ch.Ch)
+	}
+	s.WriteRune(']')
+	return s.String()
 }
