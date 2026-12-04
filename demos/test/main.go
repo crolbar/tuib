@@ -48,10 +48,9 @@ func main() {
 			f2.Text(
 				[]t.Line{
 					t.NewLine("A TUI (Terminal User Interface) is a text-based graphical interface that allows users to interact with applications directly through a terminal. TUIs are commonly used in command-line tools, system monitoring applications, and development environments."),
-					t.NewLine("This is the new Line."),
-					t.NewLine("It should be centered in the middle of the tui split pane."),
+					t.JoinLines("This is ", t.L("the").Red().Concat(" new ").Concat(t.L("Line").Green()), " Right?"),
+					t.NewLine("It should be centered in the middle of the tui split pane.").ColorBg(t.ColorWhite).ColorFg(t.ColorBlack),
 				}, t.HCenter, t.VCenter)
-
 
 			ts.Render()
 		}

@@ -25,6 +25,11 @@ type Cell struct {
 }
 type Line []Cell
 
+// alias to NewLine
+func L(txt string) Line {
+	return NewLine(txt)
+}
+
 func NewLine(txt string) Line {
 	runes := []rune(txt)
 	line := make(Line, len(runes))
@@ -32,6 +37,25 @@ func NewLine(txt string) Line {
 		line[i].Ch = ch
 	}
 	return line
+}
+
+// concats the given lines
+func JoinLines(lines ...any) Line {
+	line := make(Line, 0)
+	for _, l := range lines {
+		switch v := any(l).(type) {
+		case string:
+			line = line.Concat(NewLine(v))
+		case Line:
+			line = line.Concat(v)
+		}
+	}
+	return line
+}
+
+// alias to NewLines
+func LS(lines ...any) []Line {
+	return NewLines(lines)
 }
 
 // accepting `Line` or `string`
@@ -56,4 +80,50 @@ func (l Line) String() string {
 	}
 	s.WriteRune(']')
 	return s.String()
+}
+
+func (l Line) Concat[T Line | string](l2 T) Line {
+	var line2 Line
+	switch v := any(l2).(type) {
+	case Line:
+		line2 = v
+	case string:
+		line2 = NewLine(v)
+	}
+
+	return append(l, line2...)
+}
+
+func (l Line) ColorFg(c Color) Line {
+	for i := range l {
+		l[i].Fg = c
+	}
+	return l
+}
+func (l Line) ColorBg(c Color) Line {
+	for i := range l {
+		l[i].Bg = c
+	}
+	return l
+}
+
+func (l Line) Red() Line {
+	for i := range l {
+		l[i].Fg = ColorRed
+	}
+	return l
+}
+
+func (l Line) Green() Line {
+	for i := range l {
+		l[i].Fg = ColorGreen
+	}
+	return l
+}
+
+func (l Line) Blue() Line {
+	for i := range l {
+		l[i].Fg = ColorBlue
+	}
+	return l
 }
