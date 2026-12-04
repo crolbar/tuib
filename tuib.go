@@ -1,13 +1,13 @@
 package tuib
 
 import (
+	"github.com/crolbar/tuib/ansi"
+	"github.com/crolbar/tuib/in"
 	"io"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
-	"github.com/crolbar/tuib/ansi"
-	"github.com/crolbar/tuib/in"
 	"unicode/utf8"
 	"unsafe"
 
@@ -15,11 +15,18 @@ import (
 )
 
 var (
-	DefaultInput  = os.Stdin
+	DefaultInput = os.Stdin
+
+	cursorShown   bool
+	cursorLoc     Point
 	DefaultOutput = os.Stdout
 
 	DefaultSignals    = []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGWINCH}
 	DefaultSigHandler = func(sigChan chan os.Signal, ts *TuibState) {
+
+		type Point struct {
+			x, y uint16
+		}
 		for {
 			switch <-sigChan {
 			case syscall.SIGWINCH:
@@ -39,6 +46,11 @@ type Tuib interface {
 	RecvMsg() Msg
 	// sends a msg to the msgCh
 	SendMsg(Msg)
+
+	ShowCursor()
+
+	HideCursor()
+	MoveCursor(x, y uint16)
 
 	// enables mouse button clicks to be send as MSG_MOUSE events
 	SetMouseTrackingNormal()
@@ -86,6 +98,10 @@ type Tuib interface {
 	// Provided for the case where there are frames made outside of GenLayout.
 	RebuildLayout()
 
+	// write bytes to `Out`
+	Write(buf []byte)
+	WriteS(str string)
+
 	/*
 		Composes the contents of all frames in `frameLayout` to `Out`.
 
@@ -125,8 +141,15 @@ type TuibState struct {
 	InFd          uintptr
 	initTermState *unix.Termios
 
+	cursorShown bool
+	cursorPoint Point
+
 	doDBG   bool
 	dbgData *DebugData
+}
+
+type Point struct {
+	x, y uint16
 }
 
 type FrameKey int
@@ -185,6 +208,8 @@ func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 	ts.frameLock = &sync.Mutex{}
 	ts.frameRenderLocked = false
 	ts.frameRenderLockIgnore = false
+
+	ts.cursorShown = false
 
 	ts.doDBG = false
 	ts.dbgData = &DebugData{}
@@ -259,6 +284,18 @@ func (ts *TuibState) TrackDebugData() {
 	ts.doDBG = true
 }
 
+func (ts *TuibState) ShowCursor() {
+	ts.cursorShown = true
+}
+func (ts *TuibState) HideCursor() {
+	ts.cursorShown = false
+}
+func (ts *TuibState) MoveCursor(x, y uint16) {
+	ts.cursorShown = true
+	ts.cursorPoint.x = max(x, 1)
+	ts.cursorPoint.y = max(y, 1)
+}
+
 func (ts TuibState) SetMouseTrackingNormal() {
 	ts.Out.Write(ansi.MOUSE_NORMAL_SET)
 }
@@ -276,6 +313,13 @@ func (ts TuibState) SetMouseTrackingAny() {
 }
 func (ts TuibState) ResetMouseTrackingAny() {
 	ts.Out.Write(ansi.MOUSE_ANY_RESET)
+}
+
+func (ts TuibState) Write(buf []byte) {
+	ts.Out.Write(buf)
+}
+func (ts TuibState) WriteS(str string) {
+	ts.Out.Write([]byte(str))
 }
 
 func (ts TuibState) Destroy() {
@@ -361,6 +405,10 @@ optimizations:
 func (ts *TuibState) Render() {
 	var b []byte = make([]byte, 0)
 
+	if ts.cursorShown {
+		b = append(b, ansi.CURSOR_HIDE...)
+	}
+
 	for _, frame := range ts.frameLayout {
 		for i := range frame.Height {
 			/*
@@ -406,6 +454,11 @@ func (ts *TuibState) Render() {
 				}
 			}
 		}
+	}
+
+	if ts.cursorShown {
+		b = append(b, ansi.CUP(ts.cursorPoint.y, ts.cursorPoint.x)...)
+		b = append(b, ansi.CURSOR_SHOW...)
 	}
 
 	if ts.doDBG {

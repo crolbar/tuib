@@ -14,11 +14,12 @@ import (
 var _ = ansi.ALT_SCREEN_RESET
 
 var (
-	quit       = false
-	shouldWait = false
-	renderTime = bench.Bench{}
-	writeTime  = bench.Bench{}
-	lastRender = time.Now()
+	quit              = false
+	shouldWait        = false
+	renderTime        = bench.Bench{}
+	writeTime         = bench.Bench{}
+	lastRender        = time.Now()
+	x, y       uint16 = 1, 1
 )
 
 const (
@@ -86,6 +87,8 @@ func view(ts t.Tuib) {
 }
 
 func update(ts t.Tuib) {
+	rf := ts.GetRootFrame()
+
 	switch v := ts.RecvMsg().(type) {
 	case t.MSG_QUIT:
 		quit = true
@@ -93,8 +96,32 @@ func update(ts t.Tuib) {
 		fmt.Fprintf(Log, "key: %s\n", v.String())
 
 		switch v.Key {
+
+		case in.Key_up:
+			y = uint16(max(int(y)-1, 0))
+			ts.MoveCursor(x, y)
+		case in.Key_down:
+			y = uint16(min(int(y+1), int(rf.Height)))
+			ts.MoveCursor(x, y)
+		case in.Key_left:
+			x = uint16(max(int(x)-2, 0))
+			ts.MoveCursor(x, y)
+		case in.Key_right:
+			x = uint16(min(int(x)+2, int(rf.Width)))
+			ts.MoveCursor(x, y)
+
 		case 'q', in.Key_ETX:
 			quit = true
+		case 'h':
+			if v.Mod&t.ModAlt > 0 {
+				ts.HideCursor()
+				break
+			}
+			fallthrough
+		default:
+			ts.Write([]byte{byte(v.Key)})
+			x = uint16(min(int(x)+1, int(rf.Width)))
+			ts.MoveCursor(x, y)
 		}
 	case t.MSG_MOUSE:
 		fmt.Fprintf(Log, "mouse: %s\n", v.String())
