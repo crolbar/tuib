@@ -94,9 +94,12 @@ type Tuib interface {
 	*/
 	SetGenLayoutF(func(rootFrame *Frame, data ...any), ...any)
 
-	// Manualy trigger frameLayout generation.
+	// Manually trigger frameLayout generation.
 	// Provided for the case where there are frames made outside of GenLayout.
 	RebuildLayout()
+	// Manually trigger, regenereration of all frames. This has the
+	// functionallity of resizing the terminal as it runs the given GenLayout function.
+	RegenLayout() error
 
 	// write bytes to `Out`
 	Write(buf []byte)
@@ -241,6 +244,21 @@ func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 }
 
 func (ts *TuibState) onResize() error {
+	ts.frameLock.Lock()
+	ts.frameRenderLockIgnore = true
+
+	if err := ts.RegenLayout(); err != nil {
+		return err
+	}
+
+	ts.frameRenderLockIgnore = false
+	ts.frameLock.Unlock()
+
+	ts.Out.Write(ansi.ERASE_DISPLAY)
+	return nil
+}
+
+func (ts *TuibState) RegenLayout() error {
 	col, row, err := getDimentions(int(ts.OutFd))
 	if err != nil {
 		return err
@@ -249,19 +267,12 @@ func (ts *TuibState) onResize() error {
 		return nil
 	}
 
-	ts.frameLock.Lock()
-	ts.frameRenderLockIgnore = true
-
 	ts.MsgCh <- MSG_RESIZE{col, row}
 	ts.rootFrame = initFrame(0, 0, col, row, ts)
 	clear(ts.frameMap)
 	ts.genLayoutF(ts.rootFrame)
 	ts.RebuildLayout()
 
-	ts.frameRenderLockIgnore = false
-	ts.frameLock.Unlock()
-
-	ts.Out.Write(ansi.ERASE_DISPLAY)
 	return nil
 }
 
