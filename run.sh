@@ -17,6 +17,7 @@ else
   echo "Running Demo $1"
 fi
 
-go build -o "$out" "$dir/main.go"
 
-./"$out" 2> errlog
+if (go build -o "$out" "$dir/main.go"); then
+  ./"$out" 2> errlog
+fi

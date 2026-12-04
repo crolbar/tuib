@@ -27,29 +27,6 @@ const (
 	VCenter
 )
 
-type Color struct {
-	R, G, B, A uint8
-}
-
-var (
-	ColorWhite       = Color{255, 255, 255, 255}
-	ColorRed         = Color{255, 0, 0, 255}
-	ColorGreen       = Color{0, 255, 0, 255}
-	ColorBlue        = Color{0, 0, 255, 255}
-	ColorBlack       = Color{0, 0, 0, 255}
-	ColorTransparent = Color{0, 0, 0, 0}
-)
-
-type Cell struct {
-	Ch rune
-	Fg Color
-	Bg Color
-
-	Bold bool
-	//... other attrs
-}
-type Line []Cell
-
 type Frame struct {
 	Column, Row   uint16 // where the frame starts, the root frame start at 0,0
 	Height, Width uint16
@@ -85,10 +62,27 @@ func (f *Frame) SetFrameKey(k FrameKey) {
 	f.ts.frameMap[k] = f
 }
 
-// TODO: support for special chars like \n, \r, \t, etc..
-// TODO: optional color, align, padding
-func (f *Frame) Text(txt string, aligns ...Alignment) error {
+func (f *Frame) GetContents() []Line {
+	return f.contents
+}
+
+// NOTE: support for special chars like \n, \r, \t, etc.. ?
+// TODO: optional align + padding
+// TODO: wrap
+func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) error {
 	f.ts.renderLockFrames()
+
+	var lines []Line
+	switch txt := any(text).(type) {
+	case []Line:
+		lines = txt
+	case Line:
+		lines = []Line{txt}
+	case string:
+		lines = []Line{NewLine(txt)}
+	default:
+		panic("unreach")
+	}
 
 	if f.Height == 0 || f.Width == 0 {
 		return nil
@@ -125,16 +119,9 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 	}
 
 	var (
-		sx, lastLineSx, sy uint16 = 0, 0, 0
-
-		runes    = []rune(txt)
-		runesLen = len(runes)
-
-		charsF      = float64(runesLen)
-		widthF      = float64(f.Width)
-		numLinesF   = math.Ceil(charsF / widthF)
-		numLines    = uint16(numLinesF)
-		lastLineLen = uint16(math.Mod(charsF, widthF))
+		numLines         = uint16(len(lines))
+		numLinesF        = float64(numLines)
+		sy        uint16 = 0
 	)
 
 	if numLines >= f.Height {
@@ -143,70 +130,51 @@ func (f *Frame) Text(txt string, aligns ...Alignment) error {
 		return nil
 	}
 
-	{
-		switch Valign {
-		case Top:
-			sy = 0
-		case Bottom:
-			sy = f.Height - numLines
-		case VCenter:
-			cy := (f.Height - 1) / 2
-			halfLines := uint16(math.Floor(numLinesF / 2.0))
-			sy = cy - halfLines
+	switch Valign {
+	case Top:
+		sy = 0
+	case Bottom:
+		sy = f.Height - numLines
+	case VCenter:
+		cy := (f.Height - 1) / 2
+		halfLines := uint16(math.Floor(numLinesF / 2.0))
+		sy = cy - halfLines
 
-		default:
-			panic("unreachable")
-		}
-
-		switch Halign {
-		case Left:
-			sx = 0
-		case Right:
-			if numLines > 1 {
-				sx = 0
-				lastLineSx = f.Width - lastLineLen
-			} else {
-				sx = f.Width - uint16(runesLen)
-			}
-		case HCenter:
-			cx := (f.Width - 1) / 2
-
-			if numLines > 1 {
-				sx = 0
-				lastLineSx = cx - (lastLineLen / 2)
-			} else {
-				sx = cx - (lastLineLen / 2)
-			}
-
-		default:
-			panic("unreachable")
-		}
+	default:
+		panic("unreachable")
 	}
 
 	var (
-		x = sx
-		y = sy
-		i = 0
+		x uint16 = 0
+		y        = sy
+		i uint16 = 0
 	)
 
-	for ; i < runesLen; i++ {
-		f.contents[y][x].Ch = runes[i]
-		f.contents[y][x].Fg = DefaultTextFgColor
-		f.contents[y][x].Bg = DefaultTextBgColor
-		x += 1
+	for _, line := range lines {
+		lineLen := uint16(len(line))
 
-		if x >= f.Width {
-			y += 1
-
-			// TODO: viewport
-			if y >= f.Height {
-				return nil
-			}
+		if lineLen > f.Width {
 			x = 0
+		} else {
+			switch Halign {
+			case Left:
+				x = 0
+			case Right:
+				x = f.Width - lineLen
+			case HCenter:
+				cx := (f.Width - 1) / 2
+				x = cx - (lineLen / 2)
+			default:
+				panic("unreachable")
+			}
+		}
 
-			// if we are at the last line
-			if y-sy == numLines-1 {
-				x = lastLineSx
+		for ; i < lineLen; i++ {
+			f.contents[y][x] = line[i]
+			x += 1
+
+			if x >= f.Width {
+				break
 			}
 		}
 	}

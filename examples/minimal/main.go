@@ -36,10 +36,11 @@ func main() {
 				f2 = ts.GetFrame(Frame2)
 			)
 
-			f1.Text("frame one", t.HCenter, t.VCenter)
+			// f1.Text([]t.Line{t.NewLine("frame one")}, t.HCenter, t.VCenter)
+			f1.Text(t.NewLine("frame one"), t.HCenter, t.VCenter)
 			f1.Border()
 
-			f2.Text("frame two", t.HCenter, t.VCenter)
+			f2.Text("frame one", t.HCenter, t.VCenter)
 			f2.Border(t.ColorGreen)
 
 			ts.Render()
