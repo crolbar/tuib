@@ -5,10 +5,18 @@ if [ -z "$1" ]; then
   exit
 fi
 
-echo "Running Demo $1"
-
-out="demo-$1.bin"
 dir="./demos/$1"
-go build -C "$dir" -o "$out" "demo-$1"
+out="demo-$1.bin"
 
-./"$dir/$out" 2> errlog
+if [[ "$2" == "ex" ]]; then
+  dir="./examples/$1"
+  out="ex-$1.bin"
+
+  echo "Running Example $1"
+else
+  echo "Running Demo $1"
+fi
+
+go build -o "$out" "$dir/main.go"
+
+./"$out" 2> errlog
