@@ -361,7 +361,7 @@ func (ts *TuibState) renderUnlockFrames() {
 }
 
 func (ts *TuibState) GetRootFrame() *Frame {
-	ts.renderLockFrames()
+	ts.renderLockFrames(true)
 	return ts.rootFrame
 }
 func (ts *TuibState) FreeRootFrameNoRender() {
