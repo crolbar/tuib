@@ -6,6 +6,7 @@ import (
 
 	t "github.com/crolbar/tuib"
 	"github.com/crolbar/tuib/ansi"
+	dbg "github.com/crolbar/tuib/demos/dbg-info"
 	"github.com/crolbar/tuib/in"
 )
 
@@ -26,13 +27,15 @@ func main() {
 		deg = 0.0
 	)
 
-	for !quit {
+	for !quit || dbg.ShouldWait {
 		// view
-		{
+		if dbg.BeforeView(ts) {
+			step := 360 / float64((time.Second*2)/dbg.FrameLac)
+
 			var (
 				rf = ts.GetRootFrame()
 
-				rectW = uint16(float32(rf.Width) * 0.3)
+				rectW = uint16(float32(rf.Width) * 0.2)
 				rectH = uint16(float32(rf.Height) * 0.2)
 
 				rad = float64(rf.Width) * 0.1
@@ -46,9 +49,9 @@ func main() {
 				}
 			)
 
-			cx += uint16(rad * math.Cos(deg) * 2)
-			cy += uint16(rad * math.Sin(deg))
-			deg += 0.07
+			cx += uint16(rad * math.Cos(deg*(math.Pi/180)) * 2)
+			cy += uint16(rad * math.Sin(deg*(math.Pi/180)))
+			deg += step
 
 			ts.Write(ansi.ERASE_DISPLAY)
 			rf.Clear()
@@ -75,7 +78,9 @@ func main() {
 				set(&cont[cy-i][cx-(rectW-2)/2])
 			}
 
+			dbg.BeforeRender(ts)
 			ts.Render()
+			dbg.AfterRender(ts)
 		}
 
 		// update
@@ -88,6 +93,8 @@ func main() {
 				case 'q', in.Key_ETX:
 					quit = true
 				}
+			case t.MSG_CPR:
+				dbg.OnCPR()
 			case t.MSG_REDRAW:
 				time.AfterFunc(time.Second/30, func() {
 					ts.SendMsg(t.MSG_REDRAW{})
