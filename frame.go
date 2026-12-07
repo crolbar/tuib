@@ -13,8 +13,50 @@ var (
 	DefaultTextBgColor = ColorTransparent
 	DefaultTextWrap    = true
 
-	DefaultBorderVert rune = '│'
-	DefaultBorderHori rune = '─'
+	DefaultBorder Border = NormalBorder
+
+	NormalBorder = Border{
+		Left:        '│',
+		Right:       '│',
+		Top:         '─',
+		Bottom:      '─',
+		TopLeft:     '┌',
+		TopRight:    '┐',
+		BottomLeft:  '└',
+		BottomRight: '┘',
+	}
+	RoundBorder = Border{
+		Left:        '│',
+		Right:       '│',
+		Top:         '─',
+		Bottom:      '─',
+		TopLeft:     '╭',
+		TopRight:    '╮',
+		BottomLeft:  '╰',
+		BottomRight: '╯',
+	}
+
+	FillBorderRev = Border{
+		Left:        '▌',
+		Right:       '▐',
+		Top:         '▀',
+		Bottom:      '▄',
+		TopLeft:     '▛',
+		TopRight:    '▜',
+		BottomLeft:  '▙',
+		BottomRight: '▟',
+	}
+
+	FillBorder = Border{
+		Left:        '▐',
+		Right:       '▌',
+		Top:         '▄',
+		Bottom:      '▀',
+		TopLeft:     '▗',
+		TopRight:    '▖',
+		BottomLeft:  '▝',
+		BottomRight: '▘',
+	}
 )
 
 type Alignment int
@@ -27,6 +69,17 @@ const (
 	HCenter
 	VCenter
 )
+
+type Border struct {
+	Left        rune
+	Right       rune
+	Top         rune
+	Bottom      rune
+	TopLeft     rune
+	TopRight    rune
+	BottomLeft  rune
+	BottomRight rune
+}
 
 type Frame struct {
 	Id            FrameKey
@@ -69,6 +122,75 @@ func (f *Frame) SetFrameKey(k FrameKey) {
 
 func (f *Frame) GetContents() []Line {
 	return f.contents
+}
+
+// NOTE: gap between splits?
+func (f *Frame) Split(orientation SplitOrientation, _splits ...Split) []*Frame {
+	f.ts.renderLockFrames()
+
+	var (
+		splits    = Splits(_splits)
+		splitsLen = len(splits)
+		frames    = make([]*Frame, 0, 5)
+	)
+
+	if splitsLen < 1 {
+		return frames
+	}
+
+	if orientation != Vertical && orientation != Horizontal {
+		return frames
+	}
+
+	var space uint16
+	switch orientation {
+	case Vertical:
+		space = f.Height
+	case Horizontal:
+		space = f.Width
+	}
+
+	splits.distributeSpace(space)
+	var prevEndX, prevEndY uint16 = f.Column, f.Row
+	for _, split := range splits {
+		var (
+			c, r, w, h uint16
+		)
+
+		switch orientation {
+		case Vertical:
+			c = f.Column
+			r = prevEndY
+			h = split.SpaceTaken
+			w = f.Width
+		case Horizontal:
+			c = prevEndX
+			r = f.Row
+			h = f.Height
+			w = split.SpaceTaken
+		}
+
+		prevEndX = c + w
+		prevEndY = r + h
+
+		var id = split.Id
+		{
+			if id == -1 {
+				id = f.ts.nextFrameKey
+				f.ts.nextFrameKey -= 1
+			}
+		}
+
+		frame := initFrame(c, r, w, h, f.ts, id)
+		frame.Parent = f
+		frame.SplitData = &split
+		f.Children = append(f.Children, frame)
+		f.ts.frameMap[id] = frame
+
+		frames = append(frames, frame)
+	}
+
+	return frames
 }
 
 // NOTE: support for special chars like \n, \r, \t, etc.. ?
@@ -256,29 +378,38 @@ func (f *Frame) Border(color ...Color) {
 		bg       = ColorTransparent
 		colorLen = len(color)
 	)
-	if colorLen == 1 {
+	if colorLen >= 1 {
 		fg = color[0]
 	}
-	if colorLen == 2 {
+	if colorLen >= 2 {
 		bg = color[1]
 	}
-	for i := range f.Height {
-		f.contents[i][0].Ch = DefaultBorderVert
-		f.contents[i][0].Fg = fg
-		f.contents[i][0].Bg = bg
 
-		f.contents[i][f.Width-1].Ch = DefaultBorderVert
-		f.contents[i][f.Width-1].Fg = fg
-		f.contents[i][f.Width-1].Bg = bg
+	f.contents[0][0] = Cell{Ch: DefaultBorder.TopLeft, Fg: fg, Bg: bg}
+	f.contents[0][0] = Cell{Ch: DefaultBorder.TopLeft, Fg: fg, Bg: bg}
+	f.contents[0][f.Width-1] = Cell{Ch: DefaultBorder.TopRight, Fg: fg, Bg: bg}
+	f.contents[f.Height-1][0] = Cell{Ch: DefaultBorder.BottomLeft, Fg: fg, Bg: bg}
+	f.contents[f.Height-1][f.Width-1] = Cell{Ch: DefaultBorder.BottomRight, Fg: fg, Bg: bg}
+
+	for i := uint16(1); i < f.Height-1; i++ {
+		f.contents[i][0] = Cell{Ch: DefaultBorder.Left, Fg: fg, Bg: bg}
+		f.contents[i][f.Width-1] = Cell{Ch: DefaultBorder.Right, Fg: fg, Bg: bg}
 	}
-	for i := range f.Width {
-		f.contents[0][i].Ch = DefaultBorderHori
-		f.contents[0][i].Fg = fg
-		f.contents[0][i].Bg = bg
+	for i := uint16(1); i < f.Width-1; i++ {
+		f.contents[0][i] = Cell{Ch: DefaultBorder.Top, Fg: fg, Bg: bg}
+		f.contents[f.Height-1][i] = Cell{Ch: DefaultBorder.Bottom, Fg: fg, Bg: bg}
+	}
+}
 
-		f.contents[f.Height-1][i].Ch = DefaultBorderHori
-		f.contents[f.Height-1][i].Fg = fg
-		f.contents[f.Height-1][i].Bg = bg
+func (f *Frame) SetBackgroundColor(c Color) {
+	for i := range f.Height {
+		for j := range f.Width {
+			cell := &f.contents[i][j]
+			if cell.Ch == 0 {
+				cell.Ch = ' '
+			}
+			cell.Bg = c
+		}
 	}
 }
 
@@ -291,72 +422,4 @@ func (f *Frame) Clear() {
 	for i := range f.Height {
 		f.contents[i] = slices.Clone(emptyLine)
 	}
-}
-
-func (f *Frame) Split(orientation SplitOrientation, _splits ...Split) []*Frame {
-	f.ts.renderLockFrames()
-
-	var (
-		splits    = Splits(_splits)
-		splitsLen = len(splits)
-		frames    = make([]*Frame, 0, 5)
-	)
-
-	if splitsLen < 1 {
-		return frames
-	}
-
-	if orientation != Vertical && orientation != Horizontal {
-		return frames
-	}
-
-	var space uint16
-	switch orientation {
-	case Vertical:
-		space = f.Height
-	case Horizontal:
-		space = f.Width
-	}
-
-	splits.distributeSpace(space)
-	var prevEndX, prevEndY uint16 = f.Column, f.Row
-	for _, split := range splits {
-		var (
-			c, r, w, h uint16
-		)
-
-		switch orientation {
-		case Vertical:
-			c = f.Column
-			r = prevEndY
-			h = split.SpaceTaken
-			w = f.Width
-		case Horizontal:
-			c = prevEndX
-			r = f.Row
-			h = f.Height
-			w = split.SpaceTaken
-		}
-
-		prevEndX = c + w
-		prevEndY = r + h
-
-		var id = split.Id
-		{
-			if id == -1 {
-				id = f.ts.nextFrameKey
-				f.ts.nextFrameKey -= 1
-			}
-		}
-
-		frame := initFrame(c, r, w, h, f.ts, id)
-		frame.Parent = f
-		frame.SplitData = &split
-		f.Children = append(f.Children, frame)
-		f.ts.frameMap[id] = frame
-
-		frames = append(frames, frame)
-	}
-
-	return frames
 }

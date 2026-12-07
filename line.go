@@ -13,8 +13,35 @@ var (
 	ColorBlue        = Color{0, 0, 255, 255}
 	ColorBlack       = Color{0, 0, 0, 255}
 	ColorDarkGray    = Color{28, 28, 28, 255}
-	ColorGray    = Color{84, 84, 84, 255}
+	ColorGray        = Color{128, 128, 128, 255}
 	ColorTransparent = Color{0, 0, 0, 0}
+
+	// gruvbox
+	ColorGBbg0          = Color{40, 40, 40, 255}
+	ColorGBbg1          = Color{60, 56, 54, 255}
+	ColorGBbg2          = Color{80, 73, 69, 255}
+	ColorGBbg3          = Color{102, 92, 84, 255}
+	ColorGBbg4          = Color{124, 111, 100, 255}
+	ColorGBfg0          = Color{251, 241, 199, 255}
+	ColorGBfg1          = Color{235, 219, 178, 255}
+	ColorGBfg2          = Color{213, 196, 161, 255}
+	ColorGBfg3          = Color{189, 174, 147, 255}
+	ColorGBfg4          = Color{168, 153, 132, 255}
+	ColorGBgray         = Color{146, 131, 116, 255}
+	ColorGBred          = Color{204, 36, 29, 255}
+	ColorGBbrightRed    = Color{251, 73, 52, 255}
+	ColorGBgreen        = Color{152, 151, 26, 255}
+	ColorGBbrightGreen  = Color{184, 187, 38, 255}
+	ColorGByellow       = Color{215, 153, 33, 255}
+	ColorGBbrightYellow = Color{250, 189, 47, 255}
+	ColorGBblue         = Color{69, 133, 136, 255}
+	ColorGBbrightBlue   = Color{131, 165, 152, 255}
+	ColorGBpurple       = Color{177, 98, 134, 255}
+	ColorGBbrightPurple = Color{211, 134, 155, 255}
+	ColorGBaqua         = Color{104, 157, 106, 255}
+	ColorGBbrightAqua   = Color{142, 192, 124, 255}
+	ColorGBorange       = Color{214, 93, 14, 255}
+	ColorGBbrightOrange = Color{254, 128, 25, 255}
 )
 
 type Cell struct {

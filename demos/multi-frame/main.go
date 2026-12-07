@@ -25,7 +25,7 @@ func main() {
 			fi := rt.Split(t.Vertical,
 				t.Length(1),
 				t.Percentage(20, KEYNONE),
-				t.Percentage(50),
+				t.Percentage(50, KEYNONE),
 				t.Percentage(30, KEYNONE),
 			)
 
@@ -92,6 +92,7 @@ func main() {
 	}
 
 	ts.TrackDebugData()
+	t.DefaultBorder = t.FillBorder
 
 	go ts.SendMsg(t.MSG_REDRAW{})
 
@@ -105,7 +106,8 @@ func main() {
 					break
 				}
 				f.Text(fmt.Sprintf("%s", f.SplitData.String()), t.HCenter, t.VCenter)
-				f.Border(t.ColorGray)
+				f.SetBackgroundColor(t.ColorGBbg0)
+				f.Border(t.ColorGBbg0)
 			}
 
 			dbginfo.BeforeRender(ts)
