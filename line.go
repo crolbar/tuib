@@ -12,6 +12,8 @@ var (
 	ColorGreen       = Color{0, 255, 0, 255}
 	ColorBlue        = Color{0, 0, 255, 255}
 	ColorBlack       = Color{0, 0, 0, 255}
+	ColorDarkGray    = Color{28, 28, 28, 255}
+	ColorGray    = Color{84, 84, 84, 255}
 	ColorTransparent = Color{0, 0, 0, 0}
 )
 
@@ -21,7 +23,7 @@ type Cell struct {
 	Bg Color
 
 	Bold bool
-	//... other attrs
+	//... TODO other attrs
 }
 type Line []Cell
 

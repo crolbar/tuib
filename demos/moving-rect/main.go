@@ -93,12 +93,8 @@ func main() {
 				case 'q', in.Key_ETX:
 					quit = true
 				}
-			case t.MSG_CPR:
-				dbg.OnCPR()
-			case t.MSG_REDRAW:
-				time.AfterFunc(time.Second/30, func() {
-					ts.SendMsg(t.MSG_REDRAW{})
-				})
+			default:
+				dbg.Update(ts, v)
 			}
 		}
 	}

@@ -29,17 +29,20 @@ const (
 )
 
 type Frame struct {
+	Id            FrameKey
 	Column, Row   uint16 // where the frame starts, the root frame start at 0,0
 	Height, Width uint16
 	Parent        *Frame
 	Children      []*Frame
+	SplitData     *Split
 	contents      []Line
 
 	ts *TuibState
 }
 
-func initFrame(c, r, w, h uint16, ts *TuibState) *Frame {
+func initFrame(c, r, w, h uint16, ts *TuibState, id FrameKey) *Frame {
 	f := Frame{
+		Id:     id,
 		Column: c,
 		Row:    r,
 		Width:  w,
@@ -52,7 +55,8 @@ func initFrame(c, r, w, h uint16, ts *TuibState) *Frame {
 }
 
 func (f Frame) String() string {
-	return fmt.Sprintf("{x: %d, y: %d, w: %d, h: %d}",
+	return fmt.Sprintf("[ID: %d]{x: %d, y: %d, w: %d, h: %d}",
+		f.Id,
 		f.Column,
 		f.Row,
 		f.Width,
@@ -104,12 +108,12 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 						return lineLen
 					}
 					if line[p].Ch == ' ' {
-						return p+1
+						return p + 1
 					}
 
 					for i := p; i > max; i-- {
 						if line[i].Ch == ' ' {
-							return i+1
+							return i + 1
 						}
 					}
 					return p
@@ -240,6 +244,7 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 	return nil
 }
 
+// TODO: disable sides of border, left, bottom...
 func (f *Frame) Border(color ...Color) {
 	f.ts.renderLockFrames()
 
@@ -255,7 +260,7 @@ func (f *Frame) Border(color ...Color) {
 		fg = color[0]
 	}
 	if colorLen == 2 {
-		fg = color[1]
+		bg = color[1]
 	}
 	for i := range f.Height {
 		f.contents[i][0].Ch = DefaultBorderVert
@@ -288,110 +293,67 @@ func (f *Frame) Clear() {
 	}
 }
 
-func (f *Frame) Split(orientation SplitOrientation, splits ...Split) []*Frame {
+func (f *Frame) Split(orientation SplitOrientation, _splits ...Split) []*Frame {
 	f.ts.renderLockFrames()
 
 	var (
-		frames    = make([]*Frame, 0)
+		splits    = Splits(_splits)
 		splitsLen = len(splits)
+		frames    = make([]*Frame, 0, 5)
 	)
 
-	if splitsLen <= 1 {
+	if splitsLen < 1 {
 		return frames
 	}
+
 	if orientation != Vertical && orientation != Horizontal {
 		return frames
 	}
 
+	var space uint16
+	switch orientation {
+	case Vertical:
+		space = f.Height
+	case Horizontal:
+		space = f.Width
+	}
+
+	splits.distributeSpace(space)
 	var prevEndX, prevEndY uint16 = f.Column, f.Row
-	for i, split := range splits {
+	for _, split := range splits {
 		var (
 			c, r, w, h uint16
 		)
 
-		// x, y coords
-		{
-			switch orientation {
-			case Vertical:
-				c = f.Column
-				r = prevEndY
-			case Horizontal:
-				c = prevEndX
-				r = f.Row
-			}
-		}
-
-		// width, height
-		{
-			var v uint16
-			switch orientation {
-			case Horizontal:
-				v = f.Width
-			case Vertical:
-				v = f.Height
-			}
-
-			switch split.ValType {
-			case Min:
-			case Percantage:
-				n := math.Round(float64(v) * (float64(split.Val) / float64(100)))
-				v = uint16(n)
-			case Length:
-			case Max:
-			}
-
-			switch orientation {
-			case Horizontal:
-				w = v
-				h = f.Height
-			case Vertical:
-				w = f.Width
-				h = v
-			}
-		}
-
-		// clamp to f.Width & f.Height
-		{
-			fullW := prevEndX + w
-			fullH := prevEndY + h
-			if orientation == Horizontal {
-				if fullW > f.Width {
-					w -= fullW - f.Width
-				}
-			}
-			if orientation == Vertical {
-				if fullH > f.Height {
-					h -= fullH - f.Height
-				}
-			}
-
-			if i == splitsLen-1 {
-				wDiff := int(f.Width) - int(fullW)
-				if wDiff > 0 {
-					w += uint16(wDiff)
-				}
-				hDiff := int(f.Height) - int(fullH)
-				if hDiff > 0 {
-					h += uint16(hDiff)
-				}
-			}
+		switch orientation {
+		case Vertical:
+			c = f.Column
+			r = prevEndY
+			h = split.SpaceTaken
+			w = f.Width
+		case Horizontal:
+			c = prevEndX
+			r = f.Row
+			h = f.Height
+			w = split.SpaceTaken
 		}
 
 		prevEndX = c + w
 		prevEndY = r + h
 
-		frame := initFrame(c, r, w, h, f.ts)
-		frame.Parent = f
-		f.Children = append(f.Children, frame)
-
+		var id = split.Id
 		{
-			var id = split.Id
 			if id == -1 {
-				id = f.ts.lastFrameKey
-				f.ts.lastFrameKey -= 1
+				id = f.ts.nextFrameKey
+				f.ts.nextFrameKey -= 1
 			}
-			f.ts.frameMap[id] = frame
 		}
+
+		frame := initFrame(c, r, w, h, f.ts, id)
+		frame.Parent = f
+		frame.SplitData = &split
+		f.Children = append(f.Children, frame)
+		f.ts.frameMap[id] = frame
 
 		frames = append(frames, frame)
 	}

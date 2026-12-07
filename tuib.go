@@ -133,7 +133,7 @@ type TuibState struct {
 	genLayoutF     func(rootFrame *Frame, data ...any)
 	genLayoutFData any
 
-	lastFrameKey FrameKey
+	nextFrameKey FrameKey
 
 	frameMap    map[FrameKey]*Frame
 	frameLayout []*Frame // BFS reverse ordered frames
@@ -206,7 +206,7 @@ func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 	ts := &TuibState{}
 	ts.MsgCh = make(chan Msg, 1) // the initial onResize sends a msg
 	ts.frameMap = make(map[FrameKey]*Frame)
-	ts.lastFrameKey = -1
+	ts.nextFrameKey = -1
 	ts.genLayoutF = genLayout
 	ts.frameLock = &sync.Mutex{}
 	ts.frameRenderLocked = false
@@ -268,7 +268,8 @@ func (ts *TuibState) RegenLayout() error {
 	}
 
 	ts.MsgCh <- MSG_RESIZE{col, row}
-	ts.rootFrame = initFrame(0, 0, col, row, ts)
+	ts.rootFrame = initFrame(0, 0, col, row, ts, 0)
+	ts.nextFrameKey = -1
 	clear(ts.frameMap)
 	ts.genLayoutF(ts.rootFrame)
 	ts.RebuildLayout()
@@ -421,6 +422,9 @@ func (ts *TuibState) Render() {
 	}
 
 	for _, frame := range ts.frameLayout {
+		if frame.Height == 0 || frame.Width == 0 {
+			continue
+		}
 		for i := range frame.Height {
 			/*
 				currently we update cursor on:

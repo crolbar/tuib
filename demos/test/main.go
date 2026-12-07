@@ -19,8 +19,15 @@ func main() {
 		func(rt *t.Frame, data ...any) {
 			rt.Split(
 				t.Horizontal,
-				t.NewSplit(50, t.Percantage, Frame1),
-				t.NewSplit(50, t.Percantage, Frame2),
+				t.Min(10),
+				t.Percentage(20),
+				t.Absorber(0),
+				t.Length(40, Frame2),
+				t.Absorber(0),
+			)[1].Split(t.Vertical,
+				t.Absorber(0),
+				t.Length(20, Frame1),
+				t.Absorber(0),
 			)
 		},
 	)

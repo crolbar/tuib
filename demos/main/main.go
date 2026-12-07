@@ -150,23 +150,23 @@ func main() {
 		func(rt *t.Frame, data ...any) {
 			fr := rt.Split(
 				t.Vertical,
-				t.NewSplit(20, t.Percantage),
-				t.NewSplit(60, t.Percantage),
-				t.NewSplit(20, t.Percantage, FrameDBG),
+				t.Percentage(20),
+				t.Percentage(60),
+				t.Percentage(20, FrameDBG),
 			)
 
 			fr[0].Split(
 				t.Horizontal,
-				t.NewSplit(20, t.Percantage, FrameT1),
-				t.NewSplit(30, t.Percantage, FrameT2),
-				t.NewSplit(30, t.Percantage, FrameT3),
-				t.NewSplit(20, t.Percantage, FrameT4),
+				t.Percentage(20, FrameT1),
+				t.Percentage(30, FrameT2),
+				t.Percentage(30, FrameT3),
+				t.Percentage(20, FrameT4),
 			)
 
 			fr[1].Split(
 				t.Horizontal,
-				t.NewSplit(70, t.Percantage, FrameBIG),
-				t.NewSplit(30, t.Percantage, FrameTXT),
+				t.Percentage(70, FrameBIG),
+				t.Percentage(30, FrameTXT),
 			)
 
 			fr[0].SetFrameKey(28)
