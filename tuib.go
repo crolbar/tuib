@@ -265,6 +265,7 @@ func (ts *TuibState) RegenLayout() error {
 	ts.nextFrameKey = -1
 	clear(ts.frameMap)
 	ts.genLayoutF(ts.rootFrame)
+	ts.Out.Write(ansi.ERASE_DISPLAY)
 
 	return nil
 }
