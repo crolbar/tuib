@@ -47,8 +47,7 @@ func view(ts t.Tuib) {
 	{
 		for i := FrameT1; i <= FrameTXT; i++ {
 			f := ts.GetFrame(i)
-			f.Border()
-			f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter)
+			f.Text(fmt.Sprintf("frame: %d", i), t.VCenter, t.HCenter).Border()
 		}
 
 		ts.GetFrame(FrameBIG).Border(t.ColorRed)

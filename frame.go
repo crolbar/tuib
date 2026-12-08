@@ -220,7 +220,8 @@ func (f *Frame) Split(orientation SplitOrientation, _splits ...Split) []*Frame {
 
 // NOTE: support for special chars like \n, \r, \t, etc.. ?
 // TODO: optional align + padding
-func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) error {
+// TODO: set errors
+func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) *Frame {
 	f.ts.renderLockFrames()
 
 	if f.Height == 0 || f.Width == 0 {
@@ -297,12 +298,14 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 			switch a {
 			case Left, Right, HCenter:
 				if Halign != -1 {
-					return fmt.Errorf("Multiple horizontal alignments were given to Text()")
+					// return fmt.Errorf("Multiple horizontal alignments were given to Text()")
+					return nil
 				}
 				Halign = a
 			case Top, Bottom, VCenter:
 				if Valign != -1 {
-					return fmt.Errorf("Multiple vertical alignments were given to Text()")
+					// return fmt.Errorf("Multiple vertical alignments were given to Text()")
+					return nil
 				}
 				Valign = a
 			}
@@ -388,15 +391,15 @@ func (f *Frame) Text[T []Line | Line | string](text T, aligns ...Alignment) erro
 		y += 1
 	}
 
-	return nil
+	return f
 }
 
 // TODO: disable sides of border, left, bottom...
-func (f *Frame) Border(color ...Color) {
+func (f *Frame) Border(color ...Color) *Frame {
 	f.ts.renderLockFrames()
 
 	if f.Height == 0 || f.Width == 0 {
-		return
+		return nil
 	}
 	var (
 		fg       = ColorTransparent
@@ -424,6 +427,8 @@ func (f *Frame) Border(color ...Color) {
 		f.contents[0][i] = Cell{Ch: DefaultBorder.Top, Fg: fg, Bg: bg}
 		f.contents[f.Height-1][i] = Cell{Ch: DefaultBorder.Bottom, Fg: fg, Bg: bg}
 	}
+
+	return f
 }
 
 func (f *Frame) SetBackgroundColor(c Color) {
