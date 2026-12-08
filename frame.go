@@ -93,6 +93,25 @@ type Frame struct {
 	ts *TuibState
 }
 
+func initRootFrame(w, h uint16, ts *TuibState) *Frame {
+	f := Frame{
+		Id:     0,
+		Column: 0,
+		Row:    0,
+		Width:  w,
+		Height: h,
+		ts:     ts,
+	}
+
+	conts := make([]Line, h)
+	for i := range h {
+		conts[i] = make(Line, w)
+	}
+	f.contents = conts
+
+	return &f
+}
+
 func initFrame(c, r, w, h uint16, ts *TuibState, id FrameKey) *Frame {
 	f := Frame{
 		Id:     id,
@@ -102,7 +121,13 @@ func initFrame(c, r, w, h uint16, ts *TuibState, id FrameKey) *Frame {
 		Height: h,
 		ts:     ts,
 	}
-	f.Clear()
+
+	rfConts := ts.rootFrame.contents
+	conts := make([]Line, h)
+	for i := range h {
+		conts[i] = rfConts[r+i][c : c+w][:]
+	}
+	f.contents = conts
 
 	return &f
 }
@@ -416,10 +441,11 @@ func (f *Frame) SetBackgroundColor(c Color) {
 func (f *Frame) Clear() {
 	f.ts.renderLockFrames()
 
-	// TODO better memory here?
-	f.contents = make([]Line, f.Height)
-	var emptyLine Line = slices.Repeat([]Cell{{}}, int(f.Width))
 	for i := range f.Height {
-		f.contents[i] = slices.Clone(emptyLine)
+		for j := range f.Width {
+			f.contents[i][j].Ch = 0
+			f.contents[i][j].Fg = ColorTransparent
+			f.contents[i][j].Bg = ColorTransparent
+		}
 	}
 }

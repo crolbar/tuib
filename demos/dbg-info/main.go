@@ -44,7 +44,7 @@ func BeforeRender(ts t.Tuib) {
 	if dbgFrame = ts.GetFrame(DBGFrame); dbgFrame == nil {
 		rf := ts.GetRootFrame()
 		frms := rf.Split(t.Vertical,
-			t.Min(1, DBGFrame),
+			t.Length(3, DBGFrame),
 		)
 		dbgFrame = frms[0]
 	}
@@ -56,15 +56,13 @@ func BeforeRender(ts t.Tuib) {
 	render50, render99 := RenderTime.GetLac()
 	write50, write99 := WriteTime.GetLac()
 	dbgFrame.Text(fmt.Sprintf(
-		"lac: %dus (%d fps), rt: %dus(%dus) wt: %dus(%dus), cols: %d, rows: %d, bytes writen: %d, frames: %d",
+		"lac: %dus (%d fps), rt: %dus(%dus) wt: %dus(%dus), cols: %d, rows: %d, bytes writen: %d",
 		FrameLac.Microseconds(), time.Second/FrameLac,
 		render50.Microseconds(), render99.Microseconds(),
 		write50.Microseconds(), write99.Microseconds(),
 		root.Width, root.Height,
 		len(dbg.WBuf),
-		len(dbg.FrameTree),
 	))
-	ts.RebuildLayout()
 
 	WriteTime.Start()
 }

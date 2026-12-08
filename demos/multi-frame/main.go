@@ -99,7 +99,6 @@ func main() {
 	for !quit || dbginfo.ShouldWait {
 		// view
 		if dbginfo.BeforeView(ts) {
-
 			for i := t.FrameKey(-2); i >= -255; i-- {
 				f := ts.GetFrame(i)
 				if f == nil {
@@ -122,9 +121,6 @@ func main() {
 				quit = true
 			case t.MSG_KEY:
 				switch v.Key {
-				case in.Key_space:
-					dbg := ts.GetDebugData()
-					fmt.Fprintf(Log, "\nl: %v\n", dbg.FrameTree)
 				case 'q', in.Key_ETX:
 					quit = true
 				}

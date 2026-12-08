@@ -62,13 +62,12 @@ func view(ts t.Tuib) {
 		render50, render99 := renderTime.GetLac()
 		write50, write99 := writeTime.GetLac()
 		ts.GetFrame(FrameDBG).Text(fmt.Sprintf(
-			"lac: %dus (%d fps), rt: %dus(%dus) wt: %dus(%dus), cols: %d, rows: %d, bytes writen: %d, tree: [%q]",
+			"lac: %dus (%d fps), rt: %dus(%dus) wt: %dus(%dus), cols: %d, rows: %d, bytes writen: %d",
 			frameLac.Microseconds(), time.Second/frameLac,
 			render50.Microseconds(), render99.Microseconds(),
 			write50.Microseconds(), write99.Microseconds(),
 			root.Width, root.Height,
 			len(dbg.WBuf),
-			dbg.FrameTree[:],
 		))
 	}
 
