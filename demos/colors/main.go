@@ -94,7 +94,7 @@ func main() {
 					}
 					f1Cont[i][j].Ch = ' '
 					r, g, b := HSVtoRGB(hue/360, 1, 1)
-					f1Cont[i][j].Bg = t.Color{r, g, b, 255}
+					f1Cont[i][j].Bg = t.Color{R: r, G: g, B: b}
 				}
 			}
 
@@ -109,7 +109,7 @@ func main() {
 				for j := range f2.Width {
 					f2Cont[i][j].Ch = ' '
 					r, g, b := HSVtoRGB(hue/360, 1, 1)
-					f2Cont[i][j].Bg = t.Color{r, g, b, 255}
+					f2Cont[i][j].Bg = t.Color{R: r, G: g, B: b}
 				}
 			}
 
