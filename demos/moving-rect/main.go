@@ -5,7 +5,6 @@ import (
 	"time"
 
 	t "github.com/crolbar/tuib"
-	"github.com/crolbar/tuib/ansi"
 	dbg "github.com/crolbar/tuib/demos/dbg-info"
 	"github.com/crolbar/tuib/in"
 )
@@ -53,7 +52,6 @@ func main() {
 			cy += uint16(rad * math.Sin(deg*(math.Pi/180)))
 			deg += step
 
-			ts.Write(ansi.ERASE_DISPLAY)
 			rf.Clear()
 
 			cont := rf.GetContents()

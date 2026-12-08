@@ -1,15 +1,17 @@
 package tuib
 
 import (
-	"github.com/crolbar/tuib/ansi"
-	"github.com/crolbar/tuib/in"
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"sync"
 	"syscall"
 	"unicode/utf8"
 	"unsafe"
+
+	"github.com/crolbar/tuib/ansi"
+	"github.com/crolbar/tuib/in"
 
 	"golang.org/x/sys/unix"
 )
@@ -112,8 +114,9 @@ type DebugData struct {
 }
 
 type TuibState struct {
-	MsgCh     chan Msg
-	rootFrame *Frame
+	MsgCh          chan Msg
+	rootFrame      *Frame
+	lastFrameConts []Line
 
 	frameLock             *sync.Mutex
 	frameRenderLocked     bool // lock is locked for rendering
@@ -124,7 +127,7 @@ type TuibState struct {
 
 	nextFrameKey FrameKey
 
-	frameMap    map[FrameKey]*Frame
+	frameMap map[FrameKey]*Frame
 
 	Out           io.Writer
 	OutFd         uintptr
@@ -257,6 +260,7 @@ func (ts *TuibState) RegenLayout() error {
 
 	ts.MsgCh <- MSG_RESIZE{col, row}
 	ts.rootFrame = initRootFrame(col, row, ts)
+	ts.lastFrameConts = []Line{}
 
 	ts.nextFrameKey = -1
 	clear(ts.frameMap)
@@ -395,7 +399,6 @@ TODO:
 
 optimizations:
   - vertical border colors
-  - remove []byte conversions all over here
 */
 func (ts *TuibState) Render() {
 	var b []byte = make([]byte, 0)
@@ -420,6 +423,16 @@ func (ts *TuibState) Render() {
 			cell := rf.contents[i][j]
 
 			if cell.Ch == 0 {
+				if len(ts.lastFrameConts) > 0 &&
+					ts.lastFrameConts[i][j].Ch != 0 {
+					b = append(b, ansi.CUP(
+						rf.Row+1+i,
+						rf.Column+1+j,
+					)...)
+					b = append(b, ' ')
+					continue
+				}
+
 				should_update_cursor = true
 				continue
 			}
@@ -448,6 +461,10 @@ func (ts *TuibState) Render() {
 				should_reset_attrs = false
 			}
 		}
+	}
+	ts.lastFrameConts = make([]Line, len(rf.contents))
+	for i := range len(rf.contents) {
+		ts.lastFrameConts[i] = slices.Clone(rf.contents[i])
 	}
 
 	if ts.cursorShown {
