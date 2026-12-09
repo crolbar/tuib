@@ -12,6 +12,9 @@ var (
 	CURSOR_HIDE             = append(CSI, []byte("?25l")...)
 	CURSOR_SHOW             = append(CSI, []byte("?25h")...)
 	ERASE_DISPLAY           = append(CSI, []byte("2J")...)
+	EL_START                = append(CSI, []byte("0K")...)
+	EL_END                  = append(CSI, []byte("1K")...)
+	EL_LINE                 = append(CSI, []byte("2K")...)
 	ALT_SCREEN_SET          = append(CSI, []byte("?1049h")...)
 	ALT_SCREEN_RESET        = append(CSI, []byte("?1049l")...)
 	MOUSE_NORMAL_SET        = append(CSI, []byte("?1000h")...) // only button clicks
@@ -21,6 +24,16 @@ var (
 	MOUSE_ANY_SET           = append(CSI, []byte("?1003h")...) // `normal` + all mouse motion
 	MOUSE_ANY_RESET         = append(CSI, []byte("?1003l")...)
 
+	// 4-6 bytes
+	ECH = func(x uint16) []byte {
+		buf := make([]byte, 2, 6)
+		copy(buf, CSI)
+		buf = strconv.AppendInt(buf, int64(x), 10)
+		buf = append(buf, 'X')
+		return buf
+	}
+
+	// 6-10 bytes
 	CUP = func(y, x uint16) []byte {
 		buf := make([]byte, 2, 16)
 		copy(buf, CSI)
