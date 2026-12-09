@@ -1,7 +1,6 @@
 package tuib
 
 import (
-	"io"
 	"os"
 	"os/signal"
 	"sync"
@@ -115,6 +114,7 @@ type TuibState struct {
 	MsgCh          chan Msg
 	rootFrame      *Frame
 	lastFrameConts []Line
+	wb             *writeBuffer
 
 	frameLock             *sync.Mutex
 	frameRenderLocked     bool // lock is locked for rendering
@@ -127,10 +127,8 @@ type TuibState struct {
 
 	frameMap map[FrameKey]*Frame
 
-	Out           io.Writer
-	OutFd         uintptr
-	In            io.Reader
-	InFd          uintptr
+	Out           *os.File
+	In            *os.File
 	initTermState *unix.Termios
 
 	cursorShown bool
@@ -207,9 +205,8 @@ func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 	ts.dbgData = &DebugData{}
 
 	ts.Out = DefaultOutput
-	ts.OutFd = DefaultOutput.Fd()
 	ts.In = DefaultInput
-	ts.InFd = DefaultInput.Fd()
+	ts.wb = &writeBuffer{f: ts.Out, buf: &[WBSIZE]byte{}}
 
 	ts.Out.Write(ansi.CURSOR_HIDE)
 	ts.Out.Write(ansi.ALT_SCREEN_SET)
@@ -248,7 +245,7 @@ func (ts *TuibState) onResize() error {
 }
 
 func (ts *TuibState) RegenLayout() error {
-	col, row, err := getDimentions(int(ts.OutFd))
+	col, row, err := getDimentions(int(ts.Out.Fd()))
 	if err != nil {
 		return err
 	}

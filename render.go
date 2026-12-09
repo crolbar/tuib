@@ -1,20 +1,44 @@
 package tuib
 
 import (
+	"os"
 	"slices"
 	"unicode/utf8"
 
 	"github.com/crolbar/tuib/ansi"
 )
 
+const WBSIZE = 32768
+
+type writeBuffer struct {
+	idx int
+	buf *[WBSIZE]byte
+	f   *os.File
+}
+
+//go:noinline
+func (wb *writeBuffer) flush(src ...[]byte) {
+	wb.f.Write(wb.buf[:wb.idx])
+	wb.idx = 0
+	if len(src) > 0 {
+		wb.append(src[0])
+	}
+}
+
+func (wb *writeBuffer) append(src []byte) {
+	if wb.idx+len(src) >= WBSIZE {
+		wb.flush(src)
+	} else {
+		wb.idx += copy(wb.buf[wb.idx:], src)
+	}
+}
+
 func (ts *TuibState) Render() {
-
-	var b []byte = make([]byte, 0)
-
 	if ts.cursorShown {
-		b = append(b, ansi.CURSOR_HIDE...)
+		ts.wb.append(ansi.CURSOR_HIDE)
 	}
 
+	runeBuf := [24]byte{}
 	rf := ts.rootFrame
 	for i := range rf.Height {
 		/*
@@ -35,11 +59,11 @@ func (ts *TuibState) Render() {
 			if cell.Ch == 0 {
 				if len(ts.lastFrameConts) > 0 &&
 					ts.lastFrameConts[i][j].Ch != 0 {
-					b = append(b, ansi.CUP(
+					ts.wb.append(ansi.CUP(
 						rf.Row+1+i,
 						rf.Column+1+j,
-					)...)
-					b = append(b, ' ')
+					))
+					ts.wb.append([]byte{' '})
 					continue
 				}
 
@@ -48,44 +72,47 @@ func (ts *TuibState) Render() {
 			}
 
 			if should_update_cursor {
-				b = append(b, ansi.CUP(
+				ts.wb.append(ansi.CUP(
 					rf.Row+1+i,
 					rf.Column+1+j,
-				)...)
+				))
 				should_update_cursor = false
 			}
 
 			if cell.Fg != ColorTransparent {
-				b = append(b, ansi.FG_RGB(cell.Fg.R, cell.Fg.G, cell.Fg.B)...)
+				ts.wb.append(ansi.FG_RGB(cell.Fg.R, cell.Fg.G, cell.Fg.B))
 				should_reset_attrs = true
 			}
 			if cell.Bg != ColorTransparent {
-				b = append(b, ansi.BG_RGB(cell.Bg.R, cell.Bg.G, cell.Bg.B)...)
+				ts.wb.append(ansi.BG_RGB(cell.Bg.R, cell.Bg.G, cell.Bg.B))
 				should_reset_attrs = true
 			}
 
-			b = utf8.AppendRune(b, cell.Ch)
+			// b = utf8.AppendRune(b, cell.Ch)
+			n := utf8.EncodeRune(runeBuf[:], cell.Ch)
+			ts.wb.append(runeBuf[:n])
 
 			if should_reset_attrs {
-				b = append(b, ansi.SGR_RESET...)
+				ts.wb.append(ansi.SGR_RESET)
 				should_reset_attrs = false
 			}
 		}
 	}
+
 	ts.lastFrameConts = make([]Line, len(rf.contents))
 	for i := range len(rf.contents) {
 		ts.lastFrameConts[i] = slices.Clone(rf.contents[i])
 	}
 
 	if ts.cursorShown {
-		b = append(b, ansi.CUP(ts.cursorPoint.y, ts.cursorPoint.x)...)
-		b = append(b, ansi.CURSOR_SHOW...)
+		ts.wb.append(ansi.CUP(ts.cursorPoint.y, ts.cursorPoint.x))
+		ts.wb.append(ansi.CURSOR_SHOW)
 	}
 
 	if ts.doDBG {
-		ts.dbgData.WBuf = b
+		ts.dbgData.WBuf = slices.Clone(ts.wb.buf[:])
 	}
 
 	ts.renderUnlockFrames()
-	ts.Out.Write(b)
+	ts.wb.flush()
 }

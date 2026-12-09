@@ -398,5 +398,5 @@ func (ts *TuibState) initInput() error {
 }
 
 func (ts TuibState) restoreTerm() {
-	unix.IoctlSetTermios(int(ts.InFd), unix.TCSETS, ts.initTermState)
+	unix.IoctlSetTermios(int(ts.In.Fd()), unix.TCSETS, ts.initTermState)
 }
