@@ -23,7 +23,8 @@ func main() {
 
 	go ts.SendMsg(t.MSG_REDRAW{})
 	var (
-		deg = 0.0
+		pause = false
+		deg   = 0.0
 	)
 
 	for !quit || dbg.ShouldWait {
@@ -64,16 +65,16 @@ func main() {
 			}
 			for i := range rectH / 2 {
 				set(&cont[cy+i][cx+(rectW-2)/2])
-				set(&cont[cy+i][cx+(rectW-2)/2])
+				set(&cont[cy+i][cx+(rectW-4)/2])
 
 				set(&cont[cy+i][cx-(rectW-2)/2])
-				set(&cont[cy+i][cx-(rectW-2)/2])
+				set(&cont[cy+i][cx-(rectW-4)/2])
 
 				set(&cont[cy-i][cx+(rectW-2)/2])
-				set(&cont[cy-i][cx+(rectW-2)/2])
+				set(&cont[cy-i][cx+(rectW-4)/2])
 
 				set(&cont[cy-i][cx-(rectW-2)/2])
-				set(&cont[cy-i][cx-(rectW-2)/2])
+				set(&cont[cy-i][cx-(rectW-4)/2])
 			}
 
 			dbg.BeforeRender(ts)
@@ -88,11 +89,19 @@ func main() {
 				quit = true
 			case t.MSG_KEY:
 				switch v.Key {
+				case 'p':
+					pause = !pause
+					if !pause {
+						ts.SendMsg(t.MSG_REDRAW{})
+					}
+
 				case 'q', in.Key_ETX:
 					quit = true
 				}
 			default:
-				dbg.Update(ts, v)
+				if !pause {
+					dbg.Update(ts, v)
+				}
 			}
 		}
 	}
