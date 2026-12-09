@@ -14,11 +14,15 @@ type writeBuffer struct {
 	idx int
 	buf *[WBSIZE]byte
 	f   *os.File
+	ts  *TuibState
 }
 
 //go:noinline
 func (wb *writeBuffer) flush(src ...[]byte) {
 	wb.f.Write(wb.buf[:wb.idx])
+	if wb.ts.doDBG {
+		wb.ts.dbgData.WBuf = append(wb.ts.dbgData.WBuf, slices.Clone(wb.buf[:wb.idx])...)
+	}
 	wb.idx = 0
 	if len(src) > 0 {
 		wb.append(src[0])
@@ -36,6 +40,9 @@ func (wb *writeBuffer) append(src []byte) {
 func (ts *TuibState) Render() {
 	if ts.cursorShown {
 		ts.wb.append(ansi.CURSOR_HIDE)
+	}
+	if ts.doDBG {
+		ts.dbgData.WBuf = []byte{}
 	}
 
 	runeBuf := [24]byte{}
@@ -88,7 +95,6 @@ func (ts *TuibState) Render() {
 				should_reset_attrs = true
 			}
 
-			// b = utf8.AppendRune(b, cell.Ch)
 			n := utf8.EncodeRune(runeBuf[:], cell.Ch)
 			ts.wb.append(runeBuf[:n])
 
@@ -107,10 +113,6 @@ func (ts *TuibState) Render() {
 	if ts.cursorShown {
 		ts.wb.append(ansi.CUP(ts.cursorPoint.y, ts.cursorPoint.x))
 		ts.wb.append(ansi.CURSOR_SHOW)
-	}
-
-	if ts.doDBG {
-		ts.dbgData.WBuf = slices.Clone(ts.wb.buf[:])
 	}
 
 	ts.renderUnlockFrames()

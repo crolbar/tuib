@@ -206,7 +206,7 @@ func InitTuib(genLayout func(rootFrame *Frame, data ...any)) (Tuib, error) {
 
 	ts.Out = DefaultOutput
 	ts.In = DefaultInput
-	ts.wb = &writeBuffer{f: ts.Out, buf: &[WBSIZE]byte{}}
+	ts.wb = &writeBuffer{f: ts.Out, buf: &[WBSIZE]byte{}, ts: ts}
 
 	ts.Out.Write(ansi.CURSOR_HIDE)
 	ts.Out.Write(ansi.ALT_SCREEN_SET)
